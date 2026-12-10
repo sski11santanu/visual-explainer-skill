@@ -30,36 +30,47 @@ Use fonts installed locally on the VM so offline Chromium rendering is instant a
 
 ## Layout & Safe Zones
 
+### Clean Top Chrome (No Corner Section Pills)
+
+- **Do NOT render persistent top-left section/chapter pills.** Keep only the ultra-thin top progress bar (`5px`) and let each scene's own visual composition introduce concepts cleanly.
+
 ### Portrait 9:16 (`1080 x 1920`) - Default Mobile Reels / Shorts
 
 Platform UI overlays occupy the top bar (`0-140px`), the right-edge action column (`x: 920-1080px` in the lower half), and the bottom username/caption bar (`y: 1500-1920px`).
 
 - **Visual Stage (Animations & Diagrams):**
-  - `top: 150px`, `left: 64px`, `right: 64px`, `height: 1050px` (`y: 150px` to `1200px`).
-  - Keep focal diagrams and characters inside this upper-middle zone so captions never cover them.
-- **Static Kinetic Caption Band (3rd Quarter from Top):**
-  - Fixed position throughout the entire video: `top: 1250px`, `height: 210px` (`y: 1250px` to `1460px`, ~65%-76% from top).
-  - Horizontal bounds: symmetrically centered with `left: 110px`, `right: 110px` (max width `860px`, centered visually on the 1080px canvas while staying clear of edge UI).
-  - Caption font size: `54px` (`font-weight: 800`, `line-height: 1.25`), centered vertically inside the band.
+  - `top: 120px`, `left: 50px`, `right: 50px`, `height: 1090px` (`y: 120px` to `1210px`).
+  - Keep focal diagrams, custom images, and characters inside this upper-middle zone so captions never cover them.
+- **Static Kinetic Caption Band (3rd Quarter from Top, Dead-Center):**
+  - Fixed position throughout the entire video: `top: 1255px`, `height: 215px` (`y: 1255px` to `1470px`, ~65%-76% from top).
+  - Horizontal bounds: **symmetrically centered** with `left: 110px`, `right: 110px` (max width `860px`, visually dead-center on the `1080px` canvas while keeping comfortable side margins).
+  - Caption font size: `52px` (`font-weight: 800`, `line-height: 1.28`), centered vertically inside the band.
 - **Bottom UI Dead Zone:** `y: 1500px` to `1920px` (keep empty except subtle ambient background).
 
 ### Landscape 16:9 (`1920 x 1080`) - Widescreen & Long-Form (>3 min)
 
-Designed so viewers watching on mobile (both landscape and portrait preview) can read every label effortlessly.
+- **Visual Stage:** `top: 60px`, `left: 96px`, `right: 96px`, `height: 785px` (`y: 60px` to `845px`). Minimum diagram label size: `30px`; headings: `52px-64px`.
+- **Static Kinetic Caption Band (Bottom with Margin, Dead-Center):** `bottom: 64px`, `height: 130px` (`y: 886px` to `1016px`), centered with `max-width: 1400px`, font size `50px`.
 
-- **Visual Stage:**
-  - `top: 64px`, `left: 96px`, `right: 96px`, `height: 780px` (`y: 64px` to `844px`).
-  - Minimum diagram label size: `30px`; headings: `52px-64px`.
-- **Static Kinetic Caption Band (Bottom with Margin):**
-  - Fixed position: `bottom: 64px`, `height: 130px` (`y: 886px` to `1016px`), centered with `max-width: 1400px`.
-  - Caption font size: `50px` (`font-weight: 800`).
+## Custom User Image Framing & Integration
 
-## Kinetic Caption Rules
+When the user supplies optional photos, creator portraits, or brand logos during Storyboard Approval:
 
-1. **Chunk Size:** Group words into natural spoken phrases of **3 to 5 words** (max ~28 characters per line, never exceeding 2 lines). Break chunks at punctuation or pauses >250ms.
-2. **Active Word Highlight:** At any timestamp `timeMs`, the word whose `[start_ms, end_ms]` spans `timeMs` receives:
-   - Color transition to `--warm-gold` (`#FACC15`) (or `--primary-red` `#E63946` for high-drama emphasis words).
-   - Slight magnification: `transform: scale(1.12)` with `transform-origin: center bottom`.
-   - Subtle text glow: `text-shadow: 0 0 24px rgba(250, 204, 21, 0.35)`.
-3. **Zero Layout Jitter:** Render each word as an `inline-block` span with fixed horizontal spacing (`gap: 14px`) so scaling the active word never shifts neighboring words.
-4. **Roman Script Only:** Always use clean Roman script (natural Roman Hindi / Hinglish for Hindi speech, e.g., `"Kal subah jab main auto mein baitha..."`).
+- **Zero Distortion:** Always preserve native aspect ratio (`preserveAspectRatio="xMidYMid slice"` in SVG `<image>` or `object-fit: cover` for portraits/scenes; `preserveAspectRatio="xMidYMid meet"` or `object-fit: contain` for logos).
+- **Portraits & Creator Photos:** Clip inside crisp circular (`clip-path: circle(50%)`) or squircle (`rx="28"`) frames ringed by a `3.5px` brand accent border (`#E63946`, `#38BDF8`, or `#FACC15`) and subtle soft drop shadow.
+- **Brand / Game Logos:** Place inside dark-matte elevated badge cards (`#151924`, subtle border + ambient glow behind logo) with generous inner padding (`>= 24px`) so logos with light or transparent backgrounds look intentional on `#0B0D12`.
+- **Screenshots / Scene Photos:** Frame inside rounded cards (`rx="24"`) with subtle dark edge vignette and smooth Ken Burns zoom (`1.0 -> 1.06`) so they feel native to the motion graphics.
+- **Deterministic Loading:** Embed custom images as inline base64 data URIs (or verified local file paths) so Headless Chromium paints them instantly on frame 0 with zero flicker.
+
+## Kinetic Caption Rules (Zero Overlap & Zero Jitter)
+
+1. **Chunk Size:** Group words into natural spoken phrases of **3 to 5 words** (max ~24 characters per line, never exceeding 2 lines). Break chunks at punctuation or pauses >250ms.
+2. **Active Word Highlight:** Color transition to `--warm-gold` (`#FACC15`), slight magnification `transform: scale(1.12)` (`transform-origin: center center`), and soft glow.
+3. **Generous Inter-Word Spacing:** Use `gap: 14px 26px` on `#caption-line` and `padding: 0 4px` on `.cap-word` so enlarging the active word **never overlaps** neighboring words while base positions stay static.
+4. **Roman Script Only:** Always use clean Roman script (natural Roman Hindi / Hinglish for Hindi speech).
+
+## Strict Anti-Overflow & Container Fitting Rules
+
+- **Width Budget:** Every card, pill, badge, and counter box must reserve at least `32px` of horizontal padding on BOTH left and right edges (`maxTextWidth = boxWidth - 64`).
+- **Dynamic Readouts:** Size containers for the widest final string, split long values onto two clean stacked lines, AND call `autoFitSvgText(el, maxWidth)` inside `renderScenes(ms)`.
+- **Clip Contained Effects:** Always apply an SVG `<clipPath>` to light beams, waves, parallax layers, and lenses inside framed cards.

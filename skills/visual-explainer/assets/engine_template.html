@@ -36,15 +36,14 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Root Frame Container: 9:16 default (1080x1920), or class .landscape (1920x1080) */
   #viewport {
     position: relative;
     width: 1080px;
     height: 1920px;
     overflow: hidden;
     background:
-      radial-gradient(circle at 20% 15%, rgba(230, 57, 70, 0.08), transparent 45%),
-      radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.06), transparent 50%),
+      radial-gradient(circle at 20% 15%, rgba(230, 57, 70, 0.09), transparent 45%),
+      radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.07), transparent 50%),
       var(--bg-canvas);
   }
 
@@ -53,7 +52,6 @@
     height: 1080px;
   }
 
-  /* Subtle background grid */
   .bg-grid {
     position: absolute;
     inset: 0;
@@ -64,23 +62,23 @@
     pointer-events: none;
   }
 
-  /* Visual Stage (Safe Zone above Captions) */
+  /* Visual Stage (Safe Zone above Captions, clean top without corner pills) */
   #stage {
     position: absolute;
-    top: 150px;
-    left: 64px;
-    right: 64px;
-    height: 1050px;
+    top: 120px;
+    left: 50px;
+    right: 50px;
+    height: 1090px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
   #viewport.landscape #stage {
-    top: 64px;
+    top: 60px;
     left: 96px;
     right: 96px;
-    height: 780px;
+    height: 785px;
   }
 
   .scene {
@@ -94,13 +92,37 @@
     justify-content: center;
   }
 
-  /* Static Kinetic Caption Band: 3rd quarter from top on 9:16, bottom margin on 16:9 */
+  /* Aesthetic Custom User Image Framing Classes */
+  .custom-avatar {
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3.5px solid var(--primary-red);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  .custom-logo-card {
+    background: var(--bg-surface);
+    border: 2px solid var(--border-subtle);
+    border-radius: 24px;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .custom-logo-card img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  /* Static Kinetic Caption Band: 3rd quarter from top on 9:16 (DEAD-CENTER), bottom margin on 16:9 */
   #caption-band {
     position: absolute;
-    top: 1250px;
+    top: 1255px;
     left: 110px;
-    right: 110px; /* Symmetrically centered with safe side margins */
-    height: 210px;
+    right: 110px;
+    height: 215px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -121,22 +143,24 @@
     flex-wrap: wrap;
     justify-content: center;
     align-items: baseline;
-    gap: 12px 16px;
+    gap: 14px 26px;
     font-family: var(--font-display);
-    font-size: 54px;
+    font-size: 52px;
     font-weight: 800;
-    line-height: 1.24;
+    line-height: 1.28;
     letter-spacing: -0.01em;
   }
 
   #viewport.landscape #caption-line {
     font-size: 50px;
+    gap: 14px 28px;
   }
 
   .cap-word {
     display: inline-block;
+    padding: 0 4px;
     color: var(--text-primary);
-    transform-origin: center bottom;
+    transform-origin: center center;
     will-change: transform, color;
     text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
   }
@@ -151,7 +175,6 @@
     color: rgba(248, 250, 252, 0.85);
   }
 
-  /* Subtle top progress bar */
   #progress-track {
     position: absolute;
     top: 0;
@@ -174,25 +197,20 @@
   <div class="bg-grid"></div>
   <div id="progress-track"><div id="progress-fill"></div></div>
 
-  <!-- SCENE STAGE -->
   <div id="stage">
-    <!-- Populate scene containers here -->
     <div id="scene-1" class="scene">
-      <svg viewBox="0 0 900 900" width="900" height="900">
-        <!-- Example placeholder graphic -->
-        <circle id="demo-circle" cx="450" cy="450" r="140" fill="none" stroke="#E63946" stroke-width="10" />
+      <svg viewBox="0 0 980 1040" width="980" height="1040">
+        <circle id="demo-circle" cx="490" cy="520" r="140" fill="none" stroke="#E63946" stroke-width="10" />
       </svg>
     </div>
   </div>
 
-  <!-- STATIC KINETIC CAPTION BAND -->
   <div id="caption-band">
     <div id="caption-line"></div>
   </div>
 </div>
 
 <script>
-  // ====== DETERMINISTIC EASING & MATH UTILITIES ======
   const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const progress = (ms, start, dur) => clamp((ms - start) / Math.max(1, dur), 0, 1);
@@ -209,23 +227,38 @@
 
   function drawStroke(el, p) {
     if (!el) return;
-    if (!el.dataset.pathLen) {
-      el.dataset.pathLen = el.getTotalLength();
-    }
+    if (!el.dataset.pathLen) el.dataset.pathLen = el.getTotalLength();
     const len = parseFloat(el.dataset.pathLen);
     el.style.strokeDasharray = len;
     el.style.strokeDashoffset = len * (1 - clamp(p));
   }
 
-  // ====== VIDEO METADATA & CAPTION DATA ======
-  const TOTAL_DURATION_MS = 10000; // Replace with exact audio duration in ms
+  function movePacketOnPath(pathEl, dotEl, p) {
+    if (!pathEl || !dotEl) return;
+    if (p <= 0 || p >= 1) { dotEl.style.opacity = 0; return; }
+    if (!pathEl.dataset.pathLen) pathEl.dataset.pathLen = pathEl.getTotalLength();
+    const pt = pathEl.getPointAtLength(parseFloat(pathEl.dataset.pathLen) * p);
+    dotEl.setAttribute("cx", pt.x.toFixed(1));
+    dotEl.setAttribute("cy", pt.y.toFixed(1));
+    dotEl.style.opacity = Math.sin(p * Math.PI).toFixed(2);
+  }
 
-  // Word-level timestamps in Roman script: [{ word, start_ms, end_ms }, ...]
-  const WORDS = [
-    // Example: { word: "Aaj", start_ms: 0, end_ms: 300 }
-  ];
+  function autoFitSvgText(el, maxWidth) {
+    if (!el || !el.getComputedTextLength) return;
+    if (!el.dataset.baseFontSize) {
+      el.dataset.baseFontSize = parseFloat(el.getAttribute("font-size") || window.getComputedStyle(el).fontSize || 32);
+    }
+    const baseSize = parseFloat(el.dataset.baseFontSize);
+    el.setAttribute("font-size", baseSize);
+    const len = el.getComputedTextLength();
+    if (len > maxWidth && len > 0) {
+      el.setAttribute("font-size", Math.max(14, baseSize * (maxWidth / len)).toFixed(1));
+    }
+  }
 
-  // Group words into chunks of 3 to 5 words (break on punctuation or >260ms pause)
+  const TOTAL_DURATION_MS = 10000;
+  const WORDS = [];
+
   function buildCaptionChunks(words, minWords = 3, maxWords = 5) {
     const chunks = [];
     let current = [];
@@ -238,7 +271,7 @@
       const charCount = current.map(x => x.word).join(" ").length;
       if (
         current.length >= maxWords ||
-        charCount >= 26 ||
+        charCount >= 24 ||
         (current.length >= minWords && (endsSentence || longPause)) ||
         !next
       ) {
@@ -262,20 +295,12 @@
     let activeChunkIdx = -1;
     for (let i = 0; i < CAPTION_CHUNKS.length; i++) {
       const c = CAPTION_CHUNKS[i];
-      if (timeMs >= c.start_ms && timeMs <= c.end_ms) {
-        activeChunkIdx = i;
-        break;
-      }
+      if (timeMs >= c.start_ms && timeMs <= c.end_ms) { activeChunkIdx = i; break; }
     }
-
     if (activeChunkIdx === -1) {
-      if (lastChunkIndex !== -1) {
-        captionLineEl.innerHTML = "";
-        lastChunkIndex = -1;
-      }
+      if (lastChunkIndex !== -1) { captionLineEl.innerHTML = ""; lastChunkIndex = -1; }
       return;
     }
-
     const chunk = CAPTION_CHUNKS[activeChunkIdx];
     if (activeChunkIdx !== lastChunkIndex) {
       captionLineEl.innerHTML = chunk.words
@@ -283,40 +308,31 @@
         .join("");
       lastChunkIndex = activeChunkIdx;
     }
-
     const spans = captionLineEl.children;
     for (let i = 0; i < chunk.words.length; i++) {
       const w = chunk.words[i];
       const span = spans[i];
       if (!span) continue;
-      if (timeMs >= w.start_ms && timeMs <= w.end_ms) {
-        span.className = "cap-word active";
-      } else if (timeMs > w.end_ms) {
-        span.className = "cap-word spoken";
-      } else {
-        span.className = "cap-word";
-      }
+      if (timeMs >= w.start_ms && timeMs <= w.end_ms) span.className = "cap-word active";
+      else if (timeMs > w.end_ms) span.className = "cap-word spoken";
+      else span.className = "cap-word";
     }
   }
 
-  // ====== SCENE RENDERER (CUSTOMIZE PER VIDEO) ======
   function renderScenes(timeMs) {
     const s1 = document.getElementById("scene-1");
     if (s1) {
       s1.style.opacity = 1;
-      const p = easeOutCubic(progress(timeMs, 0, 1200));
-      drawStroke(document.getElementById("demo-circle"), p);
+      drawStroke(document.getElementById("demo-circle"), easeOutCubic(progress(timeMs, 0, 1200)));
     }
   }
 
-  // ====== MASTER FRAME ENTRYPOINT CALLED BY RENDERER ======
   window.renderAtTime = function(timeMs) {
     progressFillEl.style.width = `${clamp(timeMs / TOTAL_DURATION_MS) * 100}%`;
     renderScenes(timeMs);
     renderCaptions(timeMs);
   };
 
-  // Initial paint at t=0
   window.renderAtTime(0);
 </script>
 </body>
