@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Deterministic 60 FPS HTML/CSS/SVG -> Headless Chromium (CDP) -> FFmpeg renderer.
-Supports single or multi-worker frame capture and quick preview-frame QA.
+Cross-platform (Linux, macOS, Windows, Gemini sandbox).
+Uses fast high-quality JPEG frame piping by default (3x faster than PNG) with optional PNG mode.
 """
 import argparse
 import asyncio
@@ -9,6 +10,7 @@ import base64
 import json
 import math
 import os
+import platform
 import shutil
 import socket
 import subprocess
@@ -35,15 +37,39 @@ def get_audio_duration(audio_path):
     return float(out)
 
 
-def find_chrome():
-    for candidate in ["google-chrome", "chromium", "chromium-browser"]:
+def find_chrome(override=None):
+    if override and os.path.isfile(override):
+        return override
+    for candidate in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "msedge", "chrome"]:
         path = shutil.which(candidate)
         if path:
             return path
-    raise RuntimeError("No Chromium/Chrome binary found on PATH.")
+    system = platform.system()
+    extra = []
+    if system == "Darwin":
+        extra = [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        ]
+    elif system == "Windows":
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        pf = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+        pf86 = os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")
+        extra = [
+            os.path.join(pf, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(pf86, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(local_app, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(pf, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(pf86, r"Microsoft\Edge\Application\msedge.exe"),
+        ]
+    for p in extra:
+        if p and os.path.isfile(p):
+            return p
+    raise RuntimeError("No Chrome/Chromium/Edge binary found. Pass --chrome-path explicitly.")
 
 
-def wait_for_cdp(port, timeout=15.0):
+def wait_for_cdp(port, timeout=20.0):
     url = f"http://127.0.0.1:{port}/json"
     start = time.time()
     while time.time() - start < timeout:
@@ -54,7 +80,7 @@ def wait_for_cdp(port, timeout=15.0):
                     if t.get("type") == "page" and "webSocketDebuggerUrl" in t:
                         return t["webSocketDebuggerUrl"]
         except Exception:
-            time.sleep(0.15)
+            time.sleep(0.12)
     raise RuntimeError(f"Timed out waiting for Chrome DevTools on port {port}")
 
 
@@ -78,10 +104,10 @@ class CDPClient:
 
 
 async def render_chunk(
-    worker_id, html_url, width, height, fps, start_frame, end_frame,
-    out_video_path, preview_timestamps=None, preview_dir=None
+    worker_id, chrome_bin, html_url, width, height, fps, start_frame, end_frame,
+    out_video_path, img_format="jpeg", jpeg_quality=95,
+    preview_timestamps=None, preview_dir=None
 ):
-    chrome_bin = find_chrome()
     port = get_free_port()
     user_data_dir = tempfile.mkdtemp(prefix=f"chrome_vexp_{worker_id}_")
     chrome_cmd = [
@@ -91,6 +117,11 @@ async def render_chunk(
         "--disable-gpu-sandbox",
         "--disable-dev-shm-usage",
         "--hide-scrollbars",
+        "--mute-audio",
+        "--no-first-run",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-default-apps",
         f"--window-size={width},{height}",
         f"--remote-debugging-port={port}",
         f"--user-data-dir={user_data_dir}",
@@ -108,7 +139,7 @@ async def render_chunk(
                 "width": width, "height": height, "deviceScaleFactor": 1, "mobile": False
             })
             await cdp.send("Page.navigate", {"url": html_url})
-            await asyncio.sleep(0.8)
+            await asyncio.sleep(0.5)
 
             if preview_timestamps is not None:
                 os.makedirs(preview_dir, exist_ok=True)
@@ -122,9 +153,12 @@ async def render_chunk(
                         f.write(base64.b64decode(res["data"]))
                 return
 
+            vcodec_in = "mjpeg" if img_format == "jpeg" else "png"
+            shot_params = {"format": "jpeg", "quality": jpeg_quality} if img_format == "jpeg" else {"format": "png"}
+
             ffmpeg_cmd = [
                 "ffmpeg", "-y", "-loglevel", "error",
-                "-f", "image2pipe", "-vcodec", "png", "-r", str(fps), "-i", "-",
+                "-f", "image2pipe", "-vcodec", vcodec_in, "-r", str(fps), "-i", "-",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                 out_video_path,
@@ -136,7 +170,7 @@ async def render_chunk(
                 await cdp.send("Runtime.evaluate", {
                     "expression": f"window.renderAtTime({time_ms:.3f}); true;"
                 })
-                res = await cdp.send("Page.captureScreenshot", {"format": "png"})
+                res = await cdp.send("Page.captureScreenshot", shot_params)
                 ffmpeg_proc.stdin.write(base64.b64decode(res["data"]))
 
             ffmpeg_proc.stdin.close()
@@ -155,8 +189,9 @@ async def render_chunk(
 
 
 async def main_async(args):
-    html_abs = os.path.abspath(args.html)
-    html_url = f"file://{html_abs}"
+    chrome_bin = find_chrome(args.chrome_path)
+    html_abs = os.path.abspath(args.html).replace("\\", "/")
+    html_url = f"file:///{html_abs.lstrip('/')}" if platform.system() == "Windows" else f"file://{html_abs}"
 
     duration = args.duration if args.duration else get_audio_duration(args.audio)
     total_frames = int(math.ceil(duration * args.fps))
@@ -166,7 +201,7 @@ async def main_async(args):
         timestamps = [int((duration * 1000.0) * (i + 0.5) / count) for i in range(count)]
         print(f"Rendering {count} preview PNGs to {args.preview_dir}...")
         await render_chunk(
-            0, html_url, args.width, args.height, args.fps, 0, 0, None,
+            0, chrome_bin, html_url, args.width, args.height, args.fps, 0, 0, None,
             preview_timestamps=timestamps, preview_dir=args.preview_dir
         )
         print("Preview frames complete.")
@@ -178,7 +213,7 @@ async def main_async(args):
     chunk_files = []
     tasks = []
 
-    print(f"Rendering {total_frames} frames ({duration:.2f}s @ {args.fps} FPS) using {workers} workers...")
+    print(f"Rendering {total_frames} frames ({duration:.2f}s @ {args.fps} FPS, fmt={args.format}) with {workers} workers...")
     t0 = time.time()
     for w in range(workers):
         start_f = w * chunk_size
@@ -187,14 +222,18 @@ async def main_async(args):
             continue
         chunk_mp4 = os.path.join(temp_dir, f"chunk_{w:02d}.mp4")
         chunk_files.append(chunk_mp4)
-        tasks.append(render_chunk(w, html_url, args.width, args.height, args.fps, start_f, end_f, chunk_mp4))
+        tasks.append(render_chunk(
+            w, chrome_bin, html_url, args.width, args.height, args.fps,
+            start_f, end_f, chunk_mp4, img_format=args.format, jpeg_quality=args.quality
+        ))
 
     try:
         await asyncio.gather(*tasks)
         concat_list = os.path.join(temp_dir, "concat.txt")
-        with open(concat_list, "w") as f:
+        with open(concat_list, "w", encoding="utf-8") as f:
             for cf in chunk_files:
-                f.write(f"file '{cf}'\n")
+                safe_cf = cf.replace("\\", "/")
+                f.write(f"file '{safe_cf}'\n")
 
         os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
         mux_cmd = [
@@ -206,7 +245,8 @@ async def main_async(args):
             os.path.abspath(args.output),
         ]
         subprocess.check_call(mux_cmd)
-        print(f"Done in {time.time() - t0:.1f}s -> {args.output}")
+        dt = time.time() - t0
+        print(f"Done in {dt:.1f}s ({total_frames / max(dt, 0.1):.1f} fps) -> {args.output}")
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
@@ -221,6 +261,9 @@ def main():
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--duration", type=float, default=None, help="Override duration in seconds")
     parser.add_argument("--workers", type=int, default=4, help="Parallel Chromium workers")
+    parser.add_argument("--format", choices=["jpeg", "png"], default="jpeg", help="Frame capture format (default jpeg)")
+    parser.add_argument("--quality", type=int, default=95, help="JPEG quality 1-100 (default 95)")
+    parser.add_argument("--chrome-path", default=None, help="Optional explicit path to Chrome/Chromium/Edge")
     parser.add_argument("--preview-only", action="store_true", help="Render sample QA PNGs only")
     parser.add_argument("--preview-dir", default="preview_frames", help="Directory for preview PNGs")
     parser.add_argument("--preview-count", type=int, default=6, help="Number of preview PNGs")

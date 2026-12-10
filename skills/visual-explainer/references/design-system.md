@@ -39,7 +39,7 @@ Platform UI overlays occupy the top bar (`0-140px`), the right-edge action colum
   - Keep focal diagrams and characters inside this upper-middle zone so captions never cover them.
 - **Static Kinetic Caption Band (3rd Quarter from Top):**
   - Fixed position throughout the entire video: `top: 1250px`, `height: 210px` (`y: 1250px` to `1460px`, ~65%-76% from top).
-  - Horizontal bounds: `left: 64px`, `right: 160px` (max width `856px`, keeping right-edge Reels/Shorts icons completely clear).
+  - Horizontal bounds: symmetrically centered with `left: 110px`, `right: 110px` (max width `860px`, centered visually on the 1080px canvas while staying clear of edge UI).
   - Caption font size: `54px` (`font-weight: 800`, `line-height: 1.25`), centered vertically inside the band.
 - **Bottom UI Dead Zone:** `y: 1500px` to `1920px` (keep empty except subtle ambient background).
 
