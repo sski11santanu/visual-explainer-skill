@@ -3,18 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Visual Explainer Engine</title>
+<title>Visual Explainer Engine v4</title>
 <style>
   :root {
     --bg-canvas: #0B0D12;
     --bg-surface: #151924;
     --bg-surface-2: #1E2433;
+    --glass-bg: rgba(21, 25, 36, 0.78);
+    --glass-rim: rgba(255, 255, 255, 0.22);
     --primary-red: #E63946;
-    --primary-red-soft: rgba(230, 57, 70, 0.16);
+    --primary-red-soft: rgba(230, 57, 70, 0.18);
     --cool-blue: #38BDF8;
-    --cool-blue-soft: rgba(56, 189, 248, 0.15);
+    --cool-blue-soft: rgba(56, 189, 248, 0.16);
     --warm-gold: #FACC15;
-    --warm-gold-soft: rgba(250, 204, 21, 0.16);
+    --warm-gold-soft: rgba(250, 204, 21, 0.18);
     --text-primary: #F8FAFC;
     --text-muted: #94A3B8;
     --border-subtle: rgba(255, 255, 255, 0.14);
@@ -42,8 +44,8 @@
     height: 1920px;
     overflow: hidden;
     background:
-      radial-gradient(circle at 20% 15%, rgba(230, 57, 70, 0.09), transparent 45%),
-      radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.07), transparent 50%),
+      radial-gradient(circle at 22% 16%, rgba(230, 57, 70, 0.10), transparent 46%),
+      radial-gradient(circle at 78% 68%, rgba(56, 189, 248, 0.08), transparent 52%),
       var(--bg-canvas);
   }
 
@@ -56,13 +58,13 @@
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      linear-gradient(rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
     background-size: 64px 64px;
     pointer-events: none;
   }
 
-  /* Visual Stage (Safe Zone above Captions, clean top without corner pills) */
+  /* Pseudo-3D Perspective Visual Stage (clean top without corner pills) */
   #stage {
     position: absolute;
     top: 120px;
@@ -72,6 +74,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    perspective: 1400px;
+    transform-style: preserve-3d;
   }
 
   #viewport.landscape #stage {
@@ -90,6 +94,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    transform-style: preserve-3d;
+    will-change: transform, opacity, filter;
+  }
+
+  /* Pseudo-3D Frosted Glass Card */
+  .glass-card {
+    background: var(--glass-bg);
+    border: 1.5px solid var(--border-subtle);
+    border-top-color: var(--glass-rim);
+    border-radius: 26px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transform-style: preserve-3d;
   }
 
   /* Aesthetic Custom User Image Framing Classes */
@@ -97,7 +113,7 @@
     border-radius: 50%;
     object-fit: cover;
     border: 3.5px solid var(--primary-red);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58);
   }
 
   .custom-logo-card {
@@ -116,12 +132,12 @@
     object-fit: contain;
   }
 
-  /* Static Kinetic Caption Band: 3rd quarter from top on 9:16 (DEAD-CENTER), bottom margin on 16:9 */
+  /* Static Kinetic Caption Band: Dead-center, slightly reduced max width (760px) */
   #caption-band {
     position: absolute;
     top: 1255px;
-    left: 110px;
-    right: 110px;
+    left: 160px;
+    right: 160px;
     height: 215px;
     display: flex;
     align-items: center;
@@ -133,12 +149,13 @@
   #viewport.landscape #caption-band {
     top: auto;
     bottom: 64px;
-    left: 260px;
-    right: 260px;
+    left: 320px;
+    right: 320px;
     height: 130px;
   }
 
   #caption-line {
+    max-width: 760px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -152,6 +169,7 @@
   }
 
   #viewport.landscape #caption-line {
+    max-width: 1280px;
     font-size: 50px;
     gap: 14px 28px;
   }
@@ -162,13 +180,13 @@
     color: var(--text-primary);
     transform-origin: center center;
     will-change: transform, color;
-    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.72);
   }
 
   .cap-word.active {
     color: var(--warm-gold);
     transform: scale(1.12);
-    text-shadow: 0 0 26px rgba(250, 204, 21, 0.42), 0 4px 16px rgba(0, 0, 0, 0.7);
+    text-shadow: 0 0 26px rgba(250, 204, 21, 0.44), 0 4px 16px rgba(0, 0, 0, 0.75);
   }
 
   .cap-word.spoken {
@@ -189,6 +207,41 @@
     height: 100%;
     width: 0%;
     background: var(--primary-red);
+  }
+
+  /* ====== SPLIT RENDER MODES (?mode=main | ?mode=subtitles) ====== */
+  body.mode-main #caption-band {
+    display: none !important;
+  }
+
+  body.mode-subtitles,
+  body.mode-subtitles html {
+    background: transparent !important;
+  }
+
+  body.mode-subtitles #viewport {
+    width: 1080px;
+    height: 960px;
+    background: transparent !important;
+  }
+
+  body.mode-subtitles .bg-grid,
+  body.mode-subtitles #progress-track,
+  body.mode-subtitles #stage {
+    display: none !important;
+  }
+
+  body.mode-subtitles #caption-band {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 1080px;
+    height: 960px;
+    padding: 0 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 </style>
 </head>
@@ -211,6 +264,15 @@
 </div>
 
 <script>
+  // ====== URL RENDER MODE DETECTION (?mode=main | ?mode=subtitles) ======
+  const RENDER_MODE = new URLSearchParams(window.location.search).get("mode") || "combined";
+  if (RENDER_MODE === "main") document.body.classList.add("mode-main");
+  if (RENDER_MODE === "subtitles") {
+    document.documentElement.style.background = "transparent";
+    document.body.classList.add("mode-subtitles");
+  }
+
+  // ====== DETERMINISTIC EASING, PHYSICS & 3D HELPERS ======
   const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const progress = (ms, start, dur) => clamp((ms - start) / Math.max(1, dur), 0, 1);
@@ -224,6 +286,57 @@
     const c1 = 1.70158, c3 = c1 + 1;
     return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
   };
+  const easeInOutBack = t => {
+    t = clamp(t);
+    const c1 = 1.70158, c2 = c1 * 1.525;
+    return t < 0.5
+      ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2
+      : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
+  };
+  const spring = (t, damping = 0.62, freq = 11) => {
+    t = clamp(t);
+    if (t === 0 || t === 1) return t;
+    return 1 - Math.exp(-damping * 8 * t) * Math.cos(freq * t);
+  };
+  // Brief anticipation dip before snappy spring pop
+  const anticipationPop = t => {
+    t = clamp(t);
+    if (t < 0.16) return lerp(0, -0.08, t / 0.16);
+    return lerp(-0.08, 1.0, easeOutBack((t - 0.16) / 0.84));
+  };
+
+  function setTilt3D(el, rotX = 0, rotY = 0, zPx = 0, sc = 1) {
+    if (!el) return;
+    el.style.transform = `perspective(1200px) translateZ(${zPx.toFixed(1)}px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+  }
+
+  // Psychologically engaging scene transition helper: 'whip-left', 'zoom-through', 'flip-3d', 'lift'
+  function applySceneTransition(el, pIn, pOut, style = "zoom-through") {
+    if (!el) return;
+    if (pIn <= 0 || pOut >= 1) { el.style.opacity = 0; return; }
+    const alpha = Math.min(easeOutCubic(pIn), 1 - easeInOutCubic(pOut));
+    el.style.opacity = clamp(alpha).toFixed(3);
+    if (style === "whip-left") {
+      const tx = lerp(180, 0, easeOutCubic(pIn)) + lerp(0, -180, easeInOutCubic(pOut));
+      const blur = (pIn < 1 ? (1 - pIn) * 6 : 0) + (pOut > 0 ? pOut * 6 : 0);
+      el.style.transform = `translateX(${tx.toFixed(1)}px)`;
+      el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "none";
+    } else if (style === "flip-3d") {
+      const ry = lerp(24, 0, easeOutCubic(pIn)) + lerp(0, -24, easeInOutCubic(pOut));
+      const sc = lerp(0.88, 1.0, easeOutCubic(pIn)) * lerp(1.0, 0.90, easeInOutCubic(pOut));
+      el.style.transform = `perspective(1400px) rotateY(${ry.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+      el.style.filter = "none";
+    } else if (style === "zoom-through") {
+      const sc = lerp(0.84, 1.0, easeOutCubic(pIn)) * lerp(1.0, 1.18, easeInOutCubic(pOut));
+      const blur = (pOut > 0 ? pOut * 5 : 0);
+      el.style.transform = `scale(${sc.toFixed(4)})`;
+      el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "none";
+    } else {
+      const ty = lerp(28, 0, easeOutCubic(pIn)) + lerp(0, -28, easeInOutCubic(pOut));
+      el.style.transform = `translateY(${ty.toFixed(1)}px)`;
+      el.style.filter = "none";
+    }
+  }
 
   function drawStroke(el, p) {
     if (!el) return;
@@ -256,6 +369,7 @@
     }
   }
 
+  // ====== VIDEO METADATA & CAPTION DATA ======
   const TOTAL_DURATION_MS = 10000;
   const WORDS = [];
 
@@ -271,7 +385,7 @@
       const charCount = current.map(x => x.word).join(" ").length;
       if (
         current.length >= maxWords ||
-        charCount >= 24 ||
+        charCount >= 22 ||
         (current.length >= minWords && (endsSentence || longPause)) ||
         !next
       ) {
@@ -291,7 +405,24 @@
   const progressFillEl = document.getElementById("progress-fill");
   let lastChunkIndex = -1;
 
+  // Fast state key for frame-dedup caching during transparent subtitle rendering
+  window.getSubtitleStateKey = function(timeMs) {
+    for (let i = 0; i < CAPTION_CHUNKS.length; i++) {
+      const c = CAPTION_CHUNKS[i];
+      if (timeMs >= c.start_ms && timeMs <= c.end_ms) {
+        let state = `${i}:`;
+        for (let j = 0; j < c.words.length; j++) {
+          const w = c.words[j];
+          state += (timeMs >= w.start_ms && timeMs <= w.end_ms) ? "A" : (timeMs > w.end_ms ? "S" : "I");
+        }
+        return state;
+      }
+    }
+    return "empty";
+  };
+
   function renderCaptions(timeMs) {
+    if (RENDER_MODE === "main") return;
     let activeChunkIdx = -1;
     for (let i = 0; i < CAPTION_CHUNKS.length; i++) {
       const c = CAPTION_CHUNKS[i];
@@ -320,6 +451,7 @@
   }
 
   function renderScenes(timeMs) {
+    if (RENDER_MODE === "subtitles") return;
     const s1 = document.getElementById("scene-1");
     if (s1) {
       s1.style.opacity = 1;
@@ -328,8 +460,10 @@
   }
 
   window.renderAtTime = function(timeMs) {
-    progressFillEl.style.width = `${clamp(timeMs / TOTAL_DURATION_MS) * 100}%`;
-    renderScenes(timeMs);
+    if (RENDER_MODE !== "subtitles") {
+      progressFillEl.style.width = `${clamp(timeMs / TOTAL_DURATION_MS) * 100}%`;
+      renderScenes(timeMs);
+    }
     renderCaptions(timeMs);
   };
 
