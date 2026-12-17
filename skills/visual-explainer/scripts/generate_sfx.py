@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Studio-Grade 28-Sound Stereo Procedural SFX Synthesizer & Narration Mixer (v4).
+Studio-Grade 44-Sound Studio Multi-Harmonic Stereo Procedural SFX Synthesizer & Narration Mixer (v4).
 Eliminates repetitiveness through:
   - 28 distinct motion-graphic, foley, cinematic, and musical sound archetypes
   - 3 acoustic variants per sound family (80+ unique textures) with automatic round-robin
@@ -538,6 +538,249 @@ def synth_ding(variant=0, pitch=1.0, rng=None):
     return _to_stereo(_norm(sig, 0.62), width_ms=4.0, reverb=0.32)
 
 
+
+
+# ==================== V5 FOLEY, DIEGETIC & CINEMATIC SFX ====================
+
+def synth_chair_creak(variant=0, pitch=1.0, rng=None):
+    dur = 0.24
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (160 + 95 * np.sin(2 * np.pi * 6.5 * t)) * pitch
+    sig = _bandpass(np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.35 * rng.standard_normal(n), 280, 1400, 2)
+    env = np.sin(np.pi * t / dur) ** 1.3
+    return _to_stereo(_norm(sig * env, 0.48), reverb=0.18)
+
+
+def synth_keyboard_clack(variant=0, pitch=1.0, rng=None):
+    v = variant % 3
+    dur = 0.26
+    n = int(SR * dur)
+    sig = np.zeros(n, dtype=np.float32)
+    offs = [[0.0, 0.048, 0.095, 0.145, 0.195], [0.0, 0.055, 0.115, 0.17], [0.0, 0.04, 0.088, 0.14, 0.18]][v]
+    for i, off in enumerate(offs):
+        tn = int(0.032 * SR)
+        tt = np.linspace(0, 0.032, tn, endpoint=False)
+        key = _bandpass(rng.standard_normal(tn), 1600 * pitch, 6200 * pitch, 2) * np.exp(-tt * 150)
+        key += 0.4 * np.sin(2 * np.pi * (820 + i * 70) * pitch * tt) * np.exp(-tt * 120)
+        idx = int(off * SR)
+        end = min(n, idx + tn)
+        sig[idx:end] += key[: end - idx] * (0.7 + 0.15 * (i % 2))
+    return _to_stereo(_norm(sig, 0.62), pan=[-0.12, 0.12, 0.0][v], reverb=0.14)
+
+
+def synth_mouse_click(variant=0, pitch=1.0, rng=None):
+    dur = 0.07
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    c1 = _bandpass(rng.standard_normal(n), 2400 * pitch, 7800 * pitch, 2) * np.exp(-t * 210)
+    sh = int(0.024 * SR)
+    c2 = np.zeros(n)
+    t2 = np.linspace(0, dur - 0.024, n - sh, endpoint=False)
+    c2[sh:] = _bandpass(rng.standard_normal(n - sh), 1800 * pitch, 5800 * pitch, 2) * np.exp(-t2 * 180) * 0.72
+    return _to_stereo(_norm(c1 + c2, 0.66), reverb=0.10)
+
+
+def synth_car_pass(variant=0, pitch=1.0, rng=None):
+    v = variant % 3
+    dur = 0.55
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    doppler = (145 - 62 * (t / dur)) * pitch
+    eng = np.sin(2 * np.pi * np.cumsum(doppler) / SR) * 0.45 + np.sin(2 * np.pi * np.cumsum(doppler * 2) / SR) * 0.22
+    wind = _bandpass(rng.standard_normal(n), 220 * pitch, 2200 * pitch, 3) * 0.75
+    env = np.sin(np.pi * t / dur) ** 1.5
+    return _sweep_stereo(_norm((eng + wind) * env, 0.68), direction=1 if v % 2 == 0 else -1)
+
+
+def synth_barrier_beep(variant=0, pitch=1.0, rng=None):
+    dur = 0.16
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = [2100.0, 2400.0, 1850.0][variant % 3] * pitch
+    sig = np.sin(2 * np.pi * f * t) * np.exp(-t * 16) * (1 - np.exp(-t * 360))
+    return _to_stereo(_norm(sig, 0.58), reverb=0.22)
+
+
+def synth_door_whoosh(variant=0, pitch=1.0, rng=None):
+    dur = 0.36
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    air = _bandpass(rng.standard_normal(n), 150 * pitch, 1200 * pitch, 3)
+    sub = np.sin(2 * np.pi * 68 * pitch * t) * 0.45
+    env = np.sin(np.pi * t / dur) ** 1.25
+    return _sweep_stereo(_norm((air + sub) * env, 0.74), direction=1 if variant % 2 == 0 else -1)
+
+
+def synth_bass_swell(variant=0, pitch=1.0, rng=None):
+    dur = 0.65
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (48 + 38 * (t / dur) ** 1.5) * pitch
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    sig = (0.75 * np.sin(ph) + 0.25 * np.sin(2 * ph)) * (t / dur) ** 1.6 * np.exp(-np.maximum(0, t - dur * 0.84) * 32)
+    return _to_stereo(_norm(sig, 0.76), width_ms=6.0, reverb=0.28)
+
+
+def synth_laser_scan(variant=0, pitch=1.0, rng=None):
+    dur = 0.28
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (620 + 1450 * np.sin(np.pi * t / dur)) * pitch
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    sig = (0.65 * np.sin(ph) + 0.25 * np.sin(3 * ph)) * np.sin(np.pi * t / dur)
+    return _sweep_stereo(_norm(sig, 0.56), direction=1 if variant % 2 == 0 else -1)
+
+
+def synth_hud_open(variant=0, pitch=1.0, rng=None):
+    dur = 0.24
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (380 + 820 * (1 - np.exp(-t * 18))) * pitch
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    air = _bandpass(rng.standard_normal(n), 1500, 6200, 2) * np.exp(-t * 28) * 0.28
+    sig = (np.sin(ph) * np.exp(-t * 14) + air) * (1 - np.exp(-t * 360))
+    return _to_stereo(_norm(sig, 0.64), width_ms=5.0, reverb=0.24)
+
+
+def synth_camera_zoom_swoosh(variant=0, pitch=1.0, rng=None):
+    dur = 0.34
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (160 + 880 * (t / dur) ** 1.8) * pitch
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.45
+    air = _bandpass(rng.standard_normal(n), 400 * pitch, 4400 * pitch, 3) * 0.75
+    env = np.sin(np.pi * (t / dur) ** 0.85) ** 1.35
+    return _sweep_stereo(_norm((tone + air) * env, 0.72), direction=1 if variant % 2 == 0 else -1)
+
+
+
+
+# ==================== V8 STUDIO MULTI-HARMONIC & SOCIAL CTA FOLEY ====================
+
+def synth_fb_like_pop(variant=0, pitch=1.0, rng=None):
+    """Authentic Facebook-style upward bubble pop: crisp transient + resonant pitch-swept bloop + warm thump."""
+    dur = 0.165
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    # 1) Rapid upward pitch-swept sine/triangle bubble pop (190 Hz -> 980 Hz in 36ms)
+    glide = (190.0 + 790.0 * (1.0 - np.exp(-t * 62.0))) * pitch
+    ph = 2 * np.pi * np.cumsum(glide) / SR
+    pop_body = (0.76 * np.sin(ph) + 0.22 * np.sin(2.0 * ph) + 0.08 * np.sin(3.0 * ph))
+    pop_env = (1.0 - np.exp(-t * 650.0)) * np.exp(-t * 28.0)
+    # 2) Subtle warm low-mid thumb thump (115 Hz -> 68 Hz)
+    thump_f = (115.0 * np.exp(-t * 35.0) + 65.0) * pitch
+    thump = np.sin(2 * np.pi * np.cumsum(thump_f) / SR) * np.exp(-t * 48.0) * 0.42
+    # 3) Tiny crisp upper-air "plop" click at 12ms
+    snap = _bandpass(rng.standard_normal(n), 1800 * pitch, 5600 * pitch, 2) * np.exp(-((t - 0.008) / 0.004) ** 2) * 0.24
+    # 4) Soft sparkling harmonic tail (1320 Hz)
+    sparkle = np.sin(2 * np.pi * (1320.0 * pitch) * t) * np.exp(-np.maximum(0, t - 0.025) * 32.0) * (t > 0.020) * 0.14
+    sig = pop_body * pop_env + thump + snap + sparkle
+    return _to_stereo(_norm(sig, 0.88), pan=-0.12 if variant % 2 == 0 else 0.0, width_ms=3.0, reverb=0.22)
+
+
+def synth_follow_joy(variant=0, pitch=1.0, rng=None):
+    """Joyful sparkling major-9th ascending marimba/celesta arpeggio (C5-E5-G5-B5-D6) with stereo spread."""
+    dur = 0.62
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    notes = [523.25, 659.25, 783.99, 987.77, 1174.66]  # C5, E5, G5, B5, D6 (Cmaj9)
+    offsets = [0.0, 0.048, 0.096, 0.148, 0.205]
+    pans = [-0.45, -0.22, 0.0, 0.24, 0.48]
+    out = np.zeros((n, 2), dtype=np.float32)
+    for idx, (f0, off, pan) in enumerate(zip(notes, offsets, pans)):
+        f = f0 * pitch
+        dt = np.maximum(0.0, t - off)
+        mask = (t >= off).astype(np.float32)
+        env = (1.0 - np.exp(-dt * 420.0)) * np.exp(-dt * (9.5 - idx * 0.8)) * mask
+        # Warm marimba fundamental + crystalline celesta 2nd & 3.98th partials
+        tone = (
+            0.68 * np.sin(2 * np.pi * f * dt)
+            + 0.24 * np.sin(2 * np.pi * (2.0 * f) * dt) * np.exp(-dt * 12.0)
+            + 0.11 * np.sin(2 * np.pi * (3.98 * f) * dt) * np.exp(-dt * 28.0)
+        ) * env
+        ang = (pan + 1.0) * (np.pi / 4.0)
+        out[:, 0] += tone * np.cos(ang)
+        out[:, 1] += tone * np.sin(ang)
+    # Add airy shimmer swell under final chord
+    shimmer_l = _room_tail(out[:, 0], decay=0.35, tail_sec=0.22)[:n, 0]
+    shimmer_r = _room_tail(out[:, 1], decay=0.35, tail_sec=0.22)[:n, 1]
+    out[:, 0] = out[:, 0] * 0.72 + shimmer_l * 0.45
+    out[:, 1] = out[:, 1] * 0.72 + shimmer_r * 0.45
+    m = np.max(np.abs(out))
+    return (out / (m + 1e-6)) * 0.86
+
+
+def synth_sub_bell_click(variant=0, pitch=1.0, rng=None):
+    """Two-stage Subscribe + Bell: crisp mechanical mouse click -> 90ms -> authentic metallic bell ring."""
+    dur = 0.92
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    # Stage 1 (0ms): Crisp tactile mechanical button click + subtle low thock
+    click_noise = _bandpass(rng.standard_normal(n), 2200 * pitch, 7800 * pitch, 3) * np.exp(-t * 280.0) * 0.85
+    click_thock = np.sin(2 * np.pi * (240.0 * pitch) * t) * np.exp(-t * 140.0) * 0.48
+    click_sig = (click_noise + click_thock) * (t < 0.045)
+
+    # Stage 2 (92ms & 205ms double-tap ring): Authentic metallic bell with inharmonic partials
+    bell_sig = np.zeros(n, dtype=np.float32)
+    f_bell = 1480.0 * pitch  # F#6 bright YouTube-like notification bell
+    partials = [(1.0, 0.62, 4.4), (2.0, 0.28, 6.2), (2.756, 0.22, 8.0), (4.07, 0.12, 11.5), (5.404, 0.08, 15.0)]
+    for strike_t, strike_gain in [(0.092, 1.0), (0.215, 0.58)]:
+        dt = np.maximum(0.0, t - strike_t)
+        mask = (t >= strike_t).astype(np.float32)
+        strike = np.zeros(n, dtype=np.float32)
+        # Subtle metallic hammer transient
+        hammer = _bandpass(rng.standard_normal(n), 3200, 9200, 2) * np.exp(-dt * 260.0) * 0.16 * mask
+        # Subtle 8.5 Hz bell swing tremolo
+        trem = 1.0 + 0.09 * np.sin(2 * np.pi * 8.5 * dt)
+        for ratio, amp, dec in partials:
+            strike += amp * np.sin(2 * np.pi * (f_bell * ratio) * dt) * np.exp(-dt * dec) * mask
+        bell_sig += (strike * trem * (1.0 - np.exp(-dt * 700.0)) + hammer) * strike_gain
+
+    sig = click_sig * 0.85 + bell_sig * 0.92
+    return _to_stereo(_norm(sig, 0.90), pan=0.06, width_ms=5.5, reverb=0.34)
+
+
+def synth_flowchart_pulse(variant=0, pitch=1.0, rng=None):
+    """Sleek embossed 2D diagram/flowchart node activation ping with liquid harmonic."""
+    dur = 0.24
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    base = [660.0, 783.99, 880.0][variant % 3] * pitch
+    sig = (
+        0.65 * np.sin(2 * np.pi * base * t)
+        + 0.28 * np.sin(2 * np.pi * (base * 1.5) * t) * np.exp(-t * 16.0)
+        + 0.12 * np.sin(2 * np.pi * (base * 3.0) * t) * np.exp(-t * 34.0)
+    ) * (1.0 - np.exp(-t * 480.0)) * np.exp(-t * 14.0)
+    return _to_stereo(_norm(sig, 0.68), pan=[-0.22, 0.0, 0.22][variant % 3], width_ms=4.0, reverb=0.25)
+
+
+def synth_lod_morph(variant=0, pitch=1.0, rng=None):
+    """Crystalline geometric resolution step-up shimmer for LOD transitions."""
+    dur = 0.34
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f0 = [440.0, 554.37, 659.25][variant % 3] * pitch
+    f_sweep = f0 * (1.0 + 0.5 * (t / dur) ** 1.3)
+    ph = 2 * np.pi * np.cumsum(f_sweep) / SR
+    tone = (0.58 * np.sin(ph) + 0.28 * np.sin(2.0 * ph) + 0.14 * np.sin(3.0 * ph))
+    air = _bandpass(rng.standard_normal(n), 2400 * pitch, 7200 * pitch, 2) * 0.22
+    env = np.sin(np.pi * t / dur) ** 1.15
+    return _sweep_stereo(_norm((tone + air) * env, 0.72), direction=1 if variant % 2 == 0 else -1)
+
+
+def synth_radar_sweep(variant=0, pitch=1.0, rng=None):
+    """Tactical frustum cone sonar sweep with warm low-mid resonance."""
+    dur = 0.42
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    f = (340.0 + 520.0 * np.sin(np.pi * t / dur)) * pitch
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = (0.62 * np.sin(ph) + 0.22 * np.sin(2.0 * ph)) * np.sin(np.pi * t / dur) ** 1.2
+    air = _bandpass(rng.standard_normal(n), 420 * pitch, 2400 * pitch, 3) * 0.35 * np.sin(np.pi * t / dur)
+    return _sweep_stereo(_norm(tone + air, 0.68), direction=1 if variant % 2 == 0 else -1)
+
+
 GENERATORS = {
     # Transitions & Motion
     "whoosh": synth_whoosh,
@@ -571,6 +814,24 @@ GENERATORS = {
     "success": synth_success,
     "notify": synth_notify,
     "ding": synth_ding,
+    # V5 Foley, Diegetic & Cinematic
+    "chair_creak": synth_chair_creak,
+    "keyboard_clack": synth_keyboard_clack,
+    "mouse_click": synth_mouse_click,
+    "car_pass": synth_car_pass,
+    "barrier_beep": synth_barrier_beep,
+    "door_whoosh": synth_door_whoosh,
+    "bass_swell": synth_bass_swell,
+    "laser_scan": synth_laser_scan,
+    "hud_open": synth_hud_open,
+    "camera_zoom_swoosh": synth_camera_zoom_swoosh,
+    # V8 Studio Multi-Harmonic & Social CTA Foley
+    "fb_like_pop": synth_fb_like_pop,
+    "follow_joy": synth_follow_joy,
+    "sub_bell_click": synth_sub_bell_click,
+    "flowchart_pulse": synth_flowchart_pulse,
+    "lod_morph": synth_lod_morph,
+    "radar_sweep": synth_radar_sweep,
 }
 
 
@@ -583,11 +844,11 @@ def get_duration(audio_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Synthesize 28-sound stereo non-repetitive SFX and mix with narration")
+    parser = argparse.ArgumentParser(description="Synthesize 44-sound stereo non-repetitive SFX and mix with narration")
     parser.add_argument("--narration", required=True, help="Input narration audio path")
     parser.add_argument("--cues", required=True, help="JSON file: [{\"time_ms\": 1200, \"type\": \"whoosh\", \"gain\": 1.0}]")
     parser.add_argument("--output", required=True, help="Output mixed audio path (.m4a or .wav)")
-    parser.add_argument("--sfx-db", type=float, default=-17.5, help="SFX attenuation in dB (default -17.5)")
+    parser.add_argument("--sfx-db", type=float, default=-11.0, help="SFX attenuation in dB (default -11.0 for balanced visual-locked cues)")
     parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed for acoustic variation")
     args = parser.parse_args()
 
@@ -644,7 +905,7 @@ def main():
             os.path.abspath(args.output),
         ]
         subprocess.check_call(cmd)
-        print(f"Mixed narration + {used_count} stereo SFX cues (28-sound anti-repeat engine) -> {args.output}")
+        print(f"Mixed narration + {used_count} stereo SFX cues (44-sound anti-repeat engine) -> {args.output}")
     finally:
         if os.path.exists(sfx_wav):
             os.remove(sfx_wav)

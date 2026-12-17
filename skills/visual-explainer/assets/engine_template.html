@@ -2,378 +2,200 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Visual Explainer Engine v4</title>
+<meta name="viewport" content="width=1080, initial-scale=1.0" />
+<title>Visual Explainer v9.2 — Studio Embossed 2D Layered Parallax & Lighting Engine</title>
+<!-- VEXP_INLINE_LIBS -->
 <style>
-  :root {
-    --bg-canvas: #0B0D12;
-    --bg-surface: #151924;
-    --bg-surface-2: #1E2433;
-    --glass-bg: rgba(21, 25, 36, 0.78);
-    --glass-rim: rgba(255, 255, 255, 0.22);
-    --primary-red: #E63946;
-    --primary-red-soft: rgba(230, 57, 70, 0.18);
-    --cool-blue: #38BDF8;
-    --cool-blue-soft: rgba(56, 189, 248, 0.16);
-    --warm-gold: #FACC15;
-    --warm-gold-soft: rgba(250, 204, 21, 0.18);
-    --text-primary: #F8FAFC;
-    --text-muted: #94A3B8;
-    --border-subtle: rgba(255, 255, 255, 0.14);
-    --border-strong: rgba(255, 255, 255, 0.30);
-    --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    --font-body: 'Inter', 'DM Sans', sans-serif;
-    --font-mono: 'Roboto Mono', monospace;
-  }
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  html, body {
-    width: 100%;
-    height: 100%;
+  html {
+    width: 1080px;
+    height: 1920px;
     overflow: hidden;
-    background: var(--bg-canvas);
-    color: var(--text-primary);
-    font-family: var(--font-body);
+    background: transparent;
+  }
+  body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #0B0D12;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-
-  #viewport {
+  html.mode-subtitles, body.mode-subtitles {
+    width: 1080px;
+    height: 900px;
+    background: transparent !important;
+  }
+  #stage {
     position: relative;
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background:
-      radial-gradient(circle at 22% 16%, rgba(230, 57, 70, 0.10), transparent 46%),
-      radial-gradient(circle at 78% 68%, rgba(56, 189, 248, 0.08), transparent 52%),
-      var(--bg-canvas);
   }
-
-  #viewport.landscape {
-    width: 1920px;
-    height: 1080px;
+  body.mode-subtitles #stage {
+    width: 1080px;
+    height: 900px;
+    background: transparent !important;
   }
-
-  .bg-grid {
+  #iso-canvas {
     position: absolute;
     inset: 0;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.026) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
-    background-size: 64px 64px;
-    pointer-events: none;
+    width: 1080px;
+    height: 1920px;
+    display: block;
   }
-
-  /* Pseudo-3D Perspective Visual Stage (clean top without corner pills) */
-  #stage {
-    position: absolute;
-    top: 120px;
-    left: 50px;
-    right: 50px;
-    height: 1090px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    perspective: 1400px;
-    transform-style: preserve-3d;
-  }
-
-  #viewport.landscape #stage {
-    top: 60px;
-    left: 96px;
-    right: 96px;
-    height: 785px;
-  }
-
-  .scene {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    pointer-events: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    transform-style: preserve-3d;
-    will-change: transform, opacity, filter;
-  }
-
-  /* Pseudo-3D Frosted Glass Card */
-  .glass-card {
-    background: var(--glass-bg);
-    border: 1.5px solid var(--border-subtle);
-    border-top-color: var(--glass-rim);
-    border-radius: 26px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transform-style: preserve-3d;
-  }
-
-  /* Aesthetic Custom User Image Framing Classes */
-  .custom-avatar {
-    border-radius: 50%;
-    object-fit: cover;
-    border: 3.5px solid var(--primary-red);
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58);
-  }
-
-  .custom-logo-card {
-    background: var(--bg-surface);
-    border: 2px solid var(--border-subtle);
-    border-radius: 24px;
-    padding: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .custom-logo-card img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-
-  /* Static Kinetic Caption Band: Dead-center, slightly reduced max width (760px) */
-  #caption-band {
-    position: absolute;
-    top: 1255px;
-    left: 160px;
-    right: 160px;
-    height: 215px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    z-index: 50;
-  }
-
-  #viewport.landscape #caption-band {
-    top: auto;
-    bottom: 64px;
-    left: 320px;
-    right: 320px;
-    height: 130px;
-  }
-
-  #caption-line {
-    max-width: 760px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: baseline;
-    gap: 14px 26px;
-    font-family: var(--font-display);
-    font-size: 52px;
-    font-weight: 800;
-    line-height: 1.28;
-    letter-spacing: -0.01em;
-  }
-
-  #viewport.landscape #caption-line {
-    max-width: 1280px;
-    font-size: 50px;
-    gap: 14px 28px;
-  }
-
-  .cap-word {
-    display: inline-block;
-    padding: 0 4px;
-    color: var(--text-primary);
-    transform-origin: center center;
-    will-change: transform, color;
-    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.72);
-  }
-
-  .cap-word.active {
-    color: var(--warm-gold);
-    transform: scale(1.12);
-    text-shadow: 0 0 26px rgba(250, 204, 21, 0.44), 0 4px 16px rgba(0, 0, 0, 0.75);
-  }
-
-  .cap-word.spoken {
-    color: rgba(248, 250, 252, 0.85);
+  body.mode-subtitles #iso-canvas,
+  body.mode-subtitles #progress-track {
+    display: none !important;
   }
 
   #progress-track {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 5px;
-    background: rgba(255, 255, 255, 0.08);
-    z-index: 60;
+    top: 0; left: 0; right: 0;
+    height: 7px;
+    background: rgba(255, 255, 255, 0.14);
+    z-index: 20;
   }
-
   #progress-fill {
     height: 100%;
     width: 0%;
-    background: var(--primary-red);
+    background: linear-gradient(90deg, #E63946, #FACC15, #38BDF8);
   }
 
-  /* ====== SPLIT RENDER MODES (?mode=main | ?mode=subtitles) ====== */
-  body.mode-main #caption-band {
+  /* v9 Always-2-Row Compact Translucent Dark-Gray Subtitle Pill + Classic Gold Word Highlight */
+  #caption-wrap {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 225px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    pointer-events: none;
+  }
+  body.mode-main #caption-wrap {
     display: none !important;
   }
-
-  body.mode-subtitles,
-  body.mode-subtitles html {
-    background: transparent !important;
-  }
-
-  body.mode-subtitles #viewport {
-    width: 1080px;
-    height: 960px;
-    background: transparent !important;
-  }
-
-  body.mode-subtitles .bg-grid,
-  body.mode-subtitles #progress-track,
-  body.mode-subtitles #stage {
-    display: none !important;
-  }
-
-  body.mode-subtitles #caption-band {
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 1080px;
-    height: 960px;
-    padding: 0 160px;
+  body.mode-subtitles #caption-wrap {
+    inset: 0;
+    bottom: auto;
+    height: 900px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
+
+  #caption-box {
+    max-width: 820px;
+    min-width: 520px;
+    min-height: 164px;
+    padding: 18px 32px;
+    border-radius: 22px;
+    background: rgba(24, 28, 38, 0.74);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    opacity: 0;
+    transition: none;
+  }
+  #caption-box.visible {
+    opacity: 1;
+  }
+
+  #caption-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .cap-row {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+  .cap-word {
+    display: inline-block;
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: rgba(232, 238, 246, 0.62);
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.72);
+    transform-origin: center center;
+  }
+  .cap-word.spoken {
+    color: #F8FAFC;
+  }
+  .cap-word.active {
+    color: #FACC15;
+    font-weight: 900;
+    transform: scale(1.06);
+    text-shadow: 0 4px 18px rgba(250, 204, 21, 0.45), 0 3px 10px rgba(0, 0, 0, 0.85);
+  }
 </style>
 </head>
 <body>
-<div id="viewport">
-  <div class="bg-grid"></div>
+<div id="stage">
+  <canvas id="iso-canvas" width="1080" height="1920"></canvas>
   <div id="progress-track"><div id="progress-fill"></div></div>
-
-  <div id="stage">
-    <div id="scene-1" class="scene">
-      <svg viewBox="0 0 980 1040" width="980" height="1040">
-        <circle id="demo-circle" cx="490" cy="520" r="140" fill="none" stroke="#E63946" stroke-width="10" />
-      </svg>
+  <div id="caption-wrap">
+    <div id="caption-box">
+      <div id="caption-line"></div>
     </div>
-  </div>
-
-  <div id="caption-band">
-    <div id="caption-line"></div>
   </div>
 </div>
 
 <script>
-  // ====== URL RENDER MODE DETECTION (?mode=main | ?mode=subtitles) ======
-  const RENDER_MODE = new URLSearchParams(window.location.search).get("mode") || "combined";
-  if (RENDER_MODE === "main") document.body.classList.add("mode-main");
+(function () {
+  const params = new URLSearchParams(window.location.search);
+  const RENDER_MODE = params.get("mode") || "combined";
   if (RENDER_MODE === "subtitles") {
-    document.documentElement.style.background = "transparent";
+    document.documentElement.classList.add("mode-subtitles");
     document.body.classList.add("mode-subtitles");
   }
+  if (RENDER_MODE === "main") document.body.classList.add("mode-main");
 
-  // ====== DETERMINISTIC EASING, PHYSICS & 3D HELPERS ======
-  const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const progress = (ms, start, dur) => clamp((ms - start) / Math.max(1, dur), 0, 1);
-  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
-  const easeInOutCubic = t => {
-    t = clamp(t);
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  };
-  const easeOutBack = t => {
-    t = clamp(t);
-    const c1 = 1.70158, c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-  };
-  const easeInOutBack = t => {
-    t = clamp(t);
-    const c1 = 1.70158, c2 = c1 * 1.525;
-    return t < 0.5
-      ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2
-      : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
-  };
-  const spring = (t, damping = 0.62, freq = 11) => {
-    t = clamp(t);
-    if (t === 0 || t === 1) return t;
-    return 1 - Math.exp(-damping * 8 * t) * Math.cos(freq * t);
-  };
-  // Brief anticipation dip before snappy spring pop
-  const anticipationPop = t => {
-    t = clamp(t);
-    if (t < 0.16) return lerp(0, -0.08, t / 0.16);
-    return lerp(-0.08, 1.0, easeOutBack((t - 0.16) / 0.84));
-  };
-
-  function setTilt3D(el, rotX = 0, rotY = 0, zPx = 0, sc = 1) {
-    if (!el) return;
-    el.style.transform = `perspective(1200px) translateZ(${zPx.toFixed(1)}px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-  }
-
-  // Psychologically engaging scene transition helper: 'whip-left', 'zoom-through', 'flip-3d', 'lift'
-  function applySceneTransition(el, pIn, pOut, style = "zoom-through") {
-    if (!el) return;
-    if (pIn <= 0 || pOut >= 1) { el.style.opacity = 0; return; }
-    const alpha = Math.min(easeOutCubic(pIn), 1 - easeInOutCubic(pOut));
-    el.style.opacity = clamp(alpha).toFixed(3);
-    if (style === "whip-left") {
-      const tx = lerp(180, 0, easeOutCubic(pIn)) + lerp(0, -180, easeInOutCubic(pOut));
-      const blur = (pIn < 1 ? (1 - pIn) * 6 : 0) + (pOut > 0 ? pOut * 6 : 0);
-      el.style.transform = `translateX(${tx.toFixed(1)}px)`;
-      el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "none";
-    } else if (style === "flip-3d") {
-      const ry = lerp(24, 0, easeOutCubic(pIn)) + lerp(0, -24, easeInOutCubic(pOut));
-      const sc = lerp(0.88, 1.0, easeOutCubic(pIn)) * lerp(1.0, 0.90, easeInOutCubic(pOut));
-      el.style.transform = `perspective(1400px) rotateY(${ry.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-      el.style.filter = "none";
-    } else if (style === "zoom-through") {
-      const sc = lerp(0.84, 1.0, easeOutCubic(pIn)) * lerp(1.0, 1.18, easeInOutCubic(pOut));
-      const blur = (pOut > 0 ? pOut * 5 : 0);
-      el.style.transform = `scale(${sc.toFixed(4)})`;
-      el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "none";
-    } else {
-      const ty = lerp(28, 0, easeOutCubic(pIn)) + lerp(0, -28, easeInOutCubic(pOut));
-      el.style.transform = `translateY(${ty.toFixed(1)}px)`;
-      el.style.filter = "none";
-    }
-  }
-
-  function drawStroke(el, p) {
-    if (!el) return;
-    if (!el.dataset.pathLen) el.dataset.pathLen = el.getTotalLength();
-    const len = parseFloat(el.dataset.pathLen);
-    el.style.strokeDasharray = len;
-    el.style.strokeDashoffset = len * (1 - clamp(p));
-  }
-
-  function movePacketOnPath(pathEl, dotEl, p) {
-    if (!pathEl || !dotEl) return;
-    if (p <= 0 || p >= 1) { dotEl.style.opacity = 0; return; }
-    if (!pathEl.dataset.pathLen) pathEl.dataset.pathLen = pathEl.getTotalLength();
-    const pt = pathEl.getPointAtLength(parseFloat(pathEl.dataset.pathLen) * p);
-    dotEl.setAttribute("cx", pt.x.toFixed(1));
-    dotEl.setAttribute("cy", pt.y.toFixed(1));
-    dotEl.style.opacity = Math.sin(p * Math.PI).toFixed(2);
-  }
-
-  function autoFitSvgText(el, maxWidth) {
-    if (!el || !el.getComputedTextLength) return;
-    if (!el.dataset.baseFontSize) {
-      el.dataset.baseFontSize = parseFloat(el.getAttribute("font-size") || window.getComputedStyle(el).fontSize || 32);
-    }
-    const baseSize = parseFloat(el.dataset.baseFontSize);
-    el.setAttribute("font-size", baseSize);
-    const len = el.getComputedTextLength();
-    if (len > maxWidth && len > 0) {
-      el.setAttribute("font-size", Math.max(14, baseSize * (maxWidth / len)).toFixed(1));
-    }
-  }
-
-  // ====== VIDEO METADATA & CAPTION DATA ======
   const TOTAL_DURATION_MS = 10000;
   const WORDS = [];
 
-  function buildCaptionChunks(words, minWords = 3, maxWords = 5) {
+  /**
+   * v9 Always-2-Row Balanced Subtitle Chunker:
+   * Groups 4-8 words (~26-44 chars) and splits them into 2 visually balanced rows
+   * so the translucent subtitle box NEVER bounces between 1 row and 2 rows.
+   */
+  function splitIntoTwoBalancedRows(wordList) {
+    if (wordList.length <= 1) return [wordList, []];
+    let bestSplit = Math.ceil(wordList.length / 2);
+    let bestDiff = Infinity;
+    for (let i = 1; i < wordList.length; i++) {
+      const r1Len = wordList.slice(0, i).map(w => w.word).join(" ").length;
+      const r2Len = wordList.slice(i).map(w => w.word).join(" ").length;
+      const diff = Math.abs(r1Len - r2Len) + (r1Len > 24 ? 12 : 0) + (r2Len > 24 ? 12 : 0);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = i;
+      }
+    }
+    return [wordList.slice(0, bestSplit), wordList.slice(bestSplit)];
+  }
+
+  /**
+   * v9.2 Pixel-Synced Pause-Respecting Always-2-Row Chunker:
+   * Never bleeds words across sentence endings or spoken pauses (>220ms),
+   * enters on exact first-word start_ms (0ms lag), exits cleanly, and
+   * holds word highlights contiguously with zero dead-frame flicker.
+   */
+  function buildCaptionChunks(words, maxWords = 8) {
     const chunks = [];
     let current = [];
     for (let i = 0; i < words.length; i++) {
@@ -381,19 +203,27 @@
       current.push(w);
       const next = words[i + 1];
       const endsSentence = /[.!?]$/.test(w.word);
-      const longPause = next && (next.start_ms - w.end_ms > 280);
+      const endsClause = /[,;:]$/.test(w.word);
+      const longPause = next && (next.start_ms - w.end_ms > 220);
       const charCount = current.map(x => x.word).join(" ").length;
-      if (
-        current.length >= maxWords ||
-        charCount >= 22 ||
-        (current.length >= minWords && (endsSentence || longPause)) ||
-        !next
-      ) {
-        chunks.push({
-          start_ms: current[0].start_ms,
-          end_ms: next ? Math.min(next.start_ms, current[current.length - 1].end_ms + 350) : current[current.length - 1].end_ms + 400,
-          words: current
-        });
+      const reachTarget = current.length >= maxWords || charCount >= 36;
+      const clauseBreak = endsClause && current.length >= 4 && charCount >= 22;
+      if (reachTarget || endsSentence || longPause || clauseBreak || !next) {
+        // Only merge tiny 1-word orphan if it's inside the SAME spoken breath (<180ms gap)
+        if (current.length === 1 && chunks.length > 0 && (current[0].start_ms - chunks[chunks.length - 1].words[chunks[chunks.length - 1].words.length - 1].end_ms < 180)) {
+          const prev = chunks[chunks.length - 1];
+          prev.words = prev.words.concat(current);
+          prev.rows = splitIntoTwoBalancedRows(prev.words);
+          prev.end_ms = next ? Math.min(next.start_ms - 1, current[0].end_ms + 180) : current[0].end_ms + 240;
+        } else {
+          const lastW = current[current.length - 1];
+          chunks.push({
+            start_ms: current[0].start_ms,
+            end_ms: next ? Math.min(next.start_ms - 1, lastW.end_ms + 180) : lastW.end_ms + 240,
+            words: current,
+            rows: splitIntoTwoBalancedRows(current),
+          });
+        }
         current = [];
       }
     }
@@ -401,21 +231,29 @@
   }
 
   const CAPTION_CHUNKS = buildCaptionChunks(WORDS);
+  const captionBoxEl = document.getElementById("caption-box");
   const captionLineEl = document.getElementById("caption-line");
   const progressFillEl = document.getElementById("progress-fill");
   let lastChunkIndex = -1;
 
-  // Fast state key for frame-dedup caching during transparent subtitle rendering
-  window.getSubtitleStateKey = function(timeMs) {
+  function wordHighlightState(chunk, j, timeMs) {
+    const w = chunk.words[j];
+    const nextW = chunk.words[j + 1];
+    const holdEnd = nextW ? Math.min(nextW.start_ms - 1, w.end_ms + 140) : chunk.end_ms;
+    if (timeMs >= w.start_ms && timeMs <= holdEnd) return "A";
+    if (timeMs > holdEnd) return "S";
+    return "I";
+  }
+
+  window.getSubtitleStateKey = function (timeMs) {
     for (let i = 0; i < CAPTION_CHUNKS.length; i++) {
       const c = CAPTION_CHUNKS[i];
       if (timeMs >= c.start_ms && timeMs <= c.end_ms) {
-        let state = `${i}:`;
+        let s = `${i}:`;
         for (let j = 0; j < c.words.length; j++) {
-          const w = c.words[j];
-          state += (timeMs >= w.start_ms && timeMs <= w.end_ms) ? "A" : (timeMs > w.end_ms ? "S" : "I");
+          s += wordHighlightState(c, j, timeMs);
         }
-        return state;
+        return s;
       }
     }
     return "empty";
@@ -423,51 +261,65 @@
 
   function renderCaptions(timeMs) {
     if (RENDER_MODE === "main") return;
-    let activeChunkIdx = -1;
+    let activeIdx = -1;
     for (let i = 0; i < CAPTION_CHUNKS.length; i++) {
       const c = CAPTION_CHUNKS[i];
-      if (timeMs >= c.start_ms && timeMs <= c.end_ms) { activeChunkIdx = i; break; }
+      if (timeMs >= c.start_ms && timeMs <= c.end_ms) { activeIdx = i; break; }
     }
-    if (activeChunkIdx === -1) {
-      if (lastChunkIndex !== -1) { captionLineEl.innerHTML = ""; lastChunkIndex = -1; }
+    if (activeIdx === -1) {
+      if (lastChunkIndex !== -1) {
+        captionLineEl.innerHTML = "";
+        captionBoxEl.classList.remove("visible");
+        lastChunkIndex = -1;
+      }
       return;
     }
-    const chunk = CAPTION_CHUNKS[activeChunkIdx];
-    if (activeChunkIdx !== lastChunkIndex) {
-      captionLineEl.innerHTML = chunk.words
-        .map((w, idx) => `<span class="cap-word" data-idx="${idx}">${w.word}</span>`)
-        .join("");
-      lastChunkIndex = activeChunkIdx;
+    const chunk = CAPTION_CHUNKS[activeIdx];
+    if (activeIdx !== lastChunkIndex) {
+      let globalIdx = 0;
+      const rowHtml = chunk.rows.map((rowWords) => {
+        const spans = rowWords.map((w) => {
+          const h = `<span class="cap-word" data-idx="${globalIdx}">${w.word}</span>`;
+          globalIdx++;
+          return h;
+        }).join("");
+        return `<div class="cap-row">${spans || "&nbsp;"}</div>`;
+      }).join("");
+      captionLineEl.innerHTML = rowHtml;
+      captionBoxEl.classList.add("visible");
+      lastChunkIndex = activeIdx;
     }
-    const spans = captionLineEl.children;
+    const spans = captionLineEl.querySelectorAll(".cap-word");
     for (let i = 0; i < chunk.words.length; i++) {
-      const w = chunk.words[i];
-      const span = spans[i];
-      if (!span) continue;
-      if (timeMs >= w.start_ms && timeMs <= w.end_ms) span.className = "cap-word active";
-      else if (timeMs > w.end_ms) span.className = "cap-word spoken";
-      else span.className = "cap-word";
+      const sp = spans[i];
+      if (!sp) continue;
+      const st = wordHighlightState(chunk, i, timeMs);
+      if (st === "A") sp.className = "cap-word active";
+      else if (st === "S") sp.className = "cap-word spoken";
+      else sp.className = "cap-word";
     }
   }
 
-  function renderScenes(timeMs) {
-    if (RENDER_MODE === "subtitles") return;
-    const s1 = document.getElementById("scene-1");
-    if (s1) {
-      s1.style.opacity = 1;
-      drawStroke(document.getElementById("demo-circle"), easeOutCubic(progress(timeMs, 0, 1200)));
-    }
-  }
+  const canvas = document.getElementById("iso-canvas");
+  const ctx = canvas ? canvas.getContext("2d") : null;
 
-  window.renderAtTime = function(timeMs) {
+  // VEXP_SCENE_CODE
+
+  window.renderAtTime = function (timeMs) {
     if (RENDER_MODE !== "subtitles") {
-      progressFillEl.style.width = `${clamp(timeMs / TOTAL_DURATION_MS) * 100}%`;
-      renderScenes(timeMs);
+      progressFillEl.style.width = `${Math.max(0, Math.min(1, timeMs / TOTAL_DURATION_MS)) * 100}%`;
+      if (typeof window.renderVisualFrame === "function") {
+        window.renderVisualFrame(timeMs);
+      } else if (ctx) {
+        ctx.fillStyle = "#0B0D12";
+        ctx.fillRect(0, 0, 1080, 1920);
+      }
     }
     renderCaptions(timeMs);
   };
 
   window.renderAtTime(0);
+})();
 </script>
 </body>
 </html>

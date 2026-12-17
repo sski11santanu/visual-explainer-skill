@@ -6,9 +6,9 @@ Cross-platform (Linux, macOS, Windows, Gemini sandbox).
 Supports 4 render modes:
   - split (recommended): Outputs TWO synchronized 60 FPS videos in one run:
       1) Main content video (1080x1920 H.264 MP4 + audio, everything except subtitles)
-      2) Transparent subtitles overlay video (1080x960 RGBA MOV/WEBM, silent, centered H+V)
+      2) Transparent subtitles overlay video (1080x900 RGBA MOV/WEBM, silent, centered H+V)
   - main      : Main content video only (?mode=main, no subtitles)
-  - subtitles : Transparent subtitles overlay only (?mode=subtitles, 1080x960 RGBA)
+  - subtitles : Transparent subtitles overlay only (?mode=subtitles, 1080x900 RGBA)
   - combined  : Single baked-in video with visuals + subtitles together
 """
 import argparse
@@ -110,11 +110,16 @@ class CDPClient:
                 return data.get("result", {})
 
 
-def build_url_with_mode(base_url, mode_param):
-    if not mode_param:
+def build_url_with_mode(base_url, mode_param, tier=None):
+    params = []
+    if mode_param:
+        params.append(f"mode={mode_param}")
+    if tier:
+        params.append(f"tier={tier}")
+    if not params:
         return base_url
     sep = "&" if "?" in base_url else "?"
-    return f"{base_url}{sep}mode={mode_param}"
+    return f"{base_url}{sep}{'&'.join(params)}"
 
 
 def alpha_ffmpeg_args(alpha_codec):
@@ -129,7 +134,7 @@ def alpha_ffmpeg_args(alpha_codec):
 async def render_chunk(
     worker_id, chrome_bin, html_url, width, height, fps, start_frame, end_frame,
     out_video_path, img_format="jpeg", jpeg_quality=95,
-    transparent=False, alpha_codec="qtrle", use_state_cache=False,
+    transparent=False, alpha_codec="vp9", use_state_cache=False,
     preview_timestamps=None, preview_dir=None, preview_prefix="preview"
 ):
     port = get_free_port()
@@ -137,8 +142,12 @@ async def render_chunk(
     chrome_cmd = [
         chrome_bin,
         "--headless=new",
-        "--no-sandbox",
+        "--no-sandbox", "--disable-gpu",
         "--disable-gpu-sandbox",
+        
+        
+        
+        
         "--disable-dev-shm-usage",
         "--hide-scrollbars",
         "--mute-audio",
@@ -249,7 +258,7 @@ async def render_chunk(
 async def render_pass(
     chrome_bin, html_url, width, height, fps, duration, workers,
     out_path, audio_path=None, img_format="jpeg", jpeg_quality=95,
-    transparent=False, alpha_codec="qtrle", use_state_cache=False
+    transparent=False, alpha_codec="vp9", use_state_cache=False
 ):
     total_frames = int(math.ceil(duration * fps))
     workers = max(1, min(workers, total_frames))
@@ -324,7 +333,7 @@ async def main_async(args):
             mode_q = None if args.mode == "combined" else "main"
             print(f"Rendering {count} main preview PNGs to {args.preview_dir}...")
             await render_chunk(
-                0, chrome_bin, build_url_with_mode(base_url, mode_q),
+                0, chrome_bin, build_url_with_mode(base_url, mode_q, args.tier),
                 args.width, args.height, args.fps, 0, 0, None,
                 preview_timestamps=timestamps, preview_dir=args.preview_dir, preview_prefix="preview_main"
             )
@@ -341,13 +350,13 @@ async def main_async(args):
 
     if args.mode == "combined":
         await render_pass(
-            chrome_bin, base_url, args.width, args.height, args.fps, duration,
+            chrome_bin, build_url_with_mode(base_url, None, args.tier), args.width, args.height, args.fps, duration,
             args.workers, args.output, audio_path=args.audio,
             img_format=args.format, jpeg_quality=args.quality, transparent=False
         )
     elif args.mode == "main":
         await render_pass(
-            chrome_bin, build_url_with_mode(base_url, "main"),
+            chrome_bin, build_url_with_mode(base_url, "main", args.tier),
             args.width, args.height, args.fps, duration,
             args.workers, args.output, audio_path=args.audio,
             img_format=args.format, jpeg_quality=args.quality, transparent=False
@@ -367,7 +376,7 @@ async def main_async(args):
             sub_ext = ".webm" if args.alpha_codec == "vp9" else ".mov"
             sub_out = f"{root}_subtitles{sub_ext}"
         await render_pass(
-            chrome_bin, build_url_with_mode(base_url, "main"),
+            chrome_bin, build_url_with_mode(base_url, "main", args.tier),
             args.width, args.height, args.fps, duration,
             args.workers, args.output, audio_path=args.audio,
             img_format=args.format, jpeg_quality=args.quality, transparent=False
@@ -391,9 +400,10 @@ def main():
     parser.add_argument("--width", type=int, default=1080, help="Main video width (default 1080)")
     parser.add_argument("--height", type=int, default=1920, help="Main video height (default 1920)")
     parser.add_argument("--sub-width", type=int, default=1080, help="Subtitles overlay width (default 1080)")
-    parser.add_argument("--sub-height", type=int, default=960, help="Subtitles overlay height (default 960)")
-    parser.add_argument("--alpha-codec", choices=["qtrle", "prores", "vp9"], default="qtrle",
-                        help="Alpha codec for transparent subtitles (default qtrle lossless RGBA .mov)")
+    parser.add_argument("--sub-height", type=int, default=900, help="Subtitles overlay height (default 900)")
+    parser.add_argument("--alpha-codec", choices=["qtrle", "prores", "vp9"], default="vp9",
+                        help="Alpha codec for transparent subtitles: vp9 (default, compact RGBA .webm for chat+web+NLE), qtrle (.mov), or prores (.mov)")
+    parser.add_argument("--tier", choices=["high", "balanced"], default="balanced", help="3D detail tier passed to HTML (?tier=high|balanced)")
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--duration", type=float, default=None, help="Override duration in seconds")
     parser.add_argument("--workers", type=int, default=4, help="Parallel Chromium workers")

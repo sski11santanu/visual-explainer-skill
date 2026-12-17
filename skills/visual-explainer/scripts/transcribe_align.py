@@ -178,6 +178,61 @@ def whisper_transcribe(audio_path, model_name, language):
     }
 
 
+
+def refine_with_acoustic_onsets(audio_path, words, max_snap_ms=85):
+    """
+    v9.2 Pixel-Perfect Narration-Subtitle-Highlight Sync:
+    Applies a 300-3400 Hz speech-band Butterworth filter + 10ms RMS onset derivative
+    to snap each word's start_ms to the exact acoustic speech onset within ±max_snap_ms,
+    enforcing strictly monotonic, non-overlapping timestamps (>= 50ms per word).
+    """
+    if not words or not os.path.isfile(audio_path):
+        return words
+    from scipy.signal import butter, sosfiltfilt
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        wav_path = tmp.name
+    try:
+        subprocess.check_call([
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-i", os.path.abspath(audio_path),
+            "-ac", "1", "-ar", "16000", wav_path
+        ])
+        sr, data = wavfile.read(wav_path)
+        samples = data.astype(np.float32) / (np.max(np.abs(data)) + 1e-6)
+        sos = butter(4, [300, 3400], btype="bandpass", fs=sr, output="sos")
+        speech = sosfiltfilt(sos, samples)
+    finally:
+        if os.path.exists(wav_path):
+            os.remove(wav_path)
+
+    hop = int(sr * 0.010)  # 10ms resolution (sub-frame at 60 FPS!)
+    n_frames = max(1, len(speech) // hop)
+    rms = np.array([np.sqrt(np.mean(speech[i * hop:(i + 1) * hop] ** 2)) for i in range(n_frames)])
+    flux = np.maximum(0.0, np.diff(rms, prepend=rms[0]))
+    flux_thresh = float(np.percentile(flux, 75)) * 1.15
+    duration_ms = int(round(len(speech) / sr * 1000))
+
+    refined = []
+    for idx, w in enumerate(words):
+        st = int(w["start_ms"])
+        en = int(w["end_ms"])
+        lo = max(0, (st - max_snap_ms) // 10)
+        hi = min(n_frames - 1, (st + max_snap_ms) // 10)
+        if hi > lo:
+            seg = flux[lo:hi + 1]
+            best_i = int(np.argmax(seg))
+            if seg[best_i] >= flux_thresh:
+                st = (lo + best_i) * 10
+        if refined and st < refined[-1]["end_ms"]:
+            # Keep previous word crisp and non-overlapping
+            mid = max(refined[-1]["start_ms"] + 50, st)
+            refined[-1]["end_ms"] = mid
+            st = mid
+        en = max(st + 55, min(duration_ms, en))
+        refined.append({"word": w["word"], "start_ms": st, "end_ms": en})
+    return refined
+
+
 def main():
     parser = argparse.ArgumentParser(description="Word-level transcription and offline alignment")
     parser.add_argument("--audio", required=True, help="Path to narration audio file")
@@ -211,6 +266,8 @@ def main():
     else:
         result = whisper_transcribe(args.audio, args.model, args.language)
 
+    if result.get('words'):
+        result['words'] = refine_with_acoustic_onsets(args.audio, result['words'])
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)

@@ -1,105 +1,44 @@
 ---
 name: visual-explainer
-description: Create high-quality 60 FPS animated visual explainer videos from user narration audio (and optional transcript) using a deterministic HTML/CSS/SVG + Headless Chromium + FFmpeg engine. Use when the user asks to turn an audio recording, voiceover, or script into a visual explainer, animated reel, YouTube Short, or 16:9 explainer video with synced kinetic captions, Roman Hindi transcription, diagrammatic animations, or motion graphics. Do NOT use AI video generation tools for these requests.
+description: Create high-quality 60 FPS studio-grade Embossed 2D visual explainer videos directly from user narration audio (and optional transcript) using a deterministic HTML5 Canvas Embossed 2D Layered Parallax + Grounded Camera Physics + Multi-Source Lighting + Headless Chromium + FFmpeg engine with rich realistic multi-hue studio palettes (14 vehicle finishes, 16 architectural materials, 6 botanical foliage palettes), bright editorial-first non-dark-mode canvases, multi-layer low-poly-to-detailed city skylines, taller 4-tier sculpted alpine mountains, stylized 2D human figures, organic multi-layer scenery, crisp flat-angle typography, 2D flowchart diagrams, strict conceptual/physical visual logic, always-2-row transparent VP9 WebM captions, single-source frame-accurate 44-sound stereo multi-harmonic SFX baked into the main video, and separate stereo WAV background music. Use when the user asks to turn an audio recording, voiceover, or script into a visual explainer, animated reel, YouTube Short, or 16:9 explainer video. Do NOT use AI video generation tools for these requests.
 ---
-# Visual Explainer
 
-Create crisp, studio-grade 60 FPS visual explainer videos directly from a narration audio file (and optional transcript or custom images) using a deterministic HTML/CSS/SVG + Headless Chromium + FFmpeg pipeline. Works seamlessly in both cloud sandboxes (Gemini chat) and local agent harnesses (such as Antigravity on Windows, macOS, or Linux).
+# Visual Explainer Skill (v9.2 — Embossed 2D Studio Palettes, Human Assets & Single-Source SFX Sync)
 
-**Critical Rule:** Never call AI video or GIF generation tools (`video_generation:generate_video_from_inputs` or `generate_gif_from_inputs`) when this skill is active. Always render deterministically with the bundled HTML/CSS/SVG + Chromium + FFmpeg scripts.
+## Architecture Overview
+Deterministic, frame-accurate **60 FPS Embossed 2D** visual explainer engine rendered directly inside the workspace VM (no local GPU HTML renderer, no AI video generation, no cartoonish 3D or misaligned isometric 2.5D).
 
-## When to Use
+### Core Engine Modules (`assets/kit/`)
+1. **`emboss_physics.js` (`VEXP_PHYSICS`)** — Deterministic springs, easings, unified-horizon **`applyGroundedCamera()`**, and **`applyRoadTopCurbZoom()`** (pivots road zooms strictly around the road's TOP curb edge so the road expands strictly DOWNWARD and NEVER covers background trees or mountains, while keeping vehicles locked inside their lane at crisp 1:1 elevation).
+2. **`emboss_engine.js` (`VEXP_2D`)** — Muted **60-30-10 studio color palettes** (`viceSunset` Warm Coastal Dusk, `daylightCrisp` Crisp Nordic Daylight, `studioCream`, `tacticalSlate` + 22 cohesive desaturated `ASSET_PALETTES` so a single focal accent pops cleanly without neon clash), sculpted mountain slope facets & striations, 2-tier directional **`drawGroundedShadow()`**, volumetric **`drawSunbeamWash()`**, subtle tactile **`drawFilmGrainOverlay()`**, and crisp **2D Flowchart Diagrams** (`drawFlowNode`, `drawFlowArrow` with glowing data pulses, `drawGaugeBar`).
+3. **`emboss_assets.js` (`VEXP_ASSETS`)** — Rich multi-layer embossed 2D assets:
+   - **`drawPerson2D`**: Stylized embossed 2D walking pedestrians, joggers, and standing figures with smooth sinusoidal walk cycles, layered muted outfits, and grounded shadows.
+   - **`drawBuilding2D`**: Front-elevation architectural buildings with flat-aligned recessed windows, rooftop AC/antenna hardware, and striped ground-floor café awnings.
+   - **Varied Flora & Foreground Depth**: `drawPalmTree2D`, `drawOakTree2D`, `drawCypressTree2D`, `drawRoadsideShrub2D`, and `drawStreetlight2D` (with warm dusk glow cones).
+   - **Vehicles, Studio & Diagrams**: Authentic 3-tier LOD `drawSportsCar2D` (`120` -> `1,400` -> `18,500` tris), `drawHelicopter2D`, `drawStudioDesk2D`, `drawFrustumCityMap2D`, and restored 3-platform `drawSocialCTA2D`.
 
-- The user provides a narration audio file (MP3, WAV, M4A, OGG) and wants an animated explainer video.
-- The user wants a 9:16 Reel/Short (default) or a 16:9 explainer video generated programmatically at 60 FPS without an AI video model.
-- The user needs Roman-script transcription (including Roman Hindi / Hinglish, never Devanagari) synced word-by-word with kinetic captions.
+## Mandatory Visual Logic, Physics & Single-Source SFX Rules
+1. **Single-Source Frame-Accurate SFX Sync (`EVENTS` Registry):**
+   - Define ONE canonical `EVENTS` registry (`{ id, time_ms, sfx, gain, lead_ms }`) that drives **BOTH** the HTML JS animation triggers AND `scripts/generate_sfx.py`.
+   - Apply automatic peak alignment: whooshes/swooshes/zooms fire at `lead_ms: -60` so their energy peak hits right on the visual cut, while pops, clicks, arrow pulses, LOD morphs, and Social CTA hits fire at `lead_ms: 0` (exact frame impact).
+   - Never type separate manual SFX timestamps or pad cues onto narration words. Default `--sfx-db -11.0`.
+2. **Road Top-Curb Zoom Integrity:**
+   - Whenever zooming into a road/vehicle scene, pivot the road transform around its **top curb edge (`applyRoadTopCurbZoom`)** so the road expands strictly downward and NEVER overlaps trees, buildings, or mountains above it. Lock the vehicle strictly to its road lane Y coordinate at 1:1 2D aspect ratio.
+3. **60-30-10 Studio Color Discipline & Scene Complexity:**
+   - Use cohesive, muted 60-30-10 palettes (60% calm backdrop, 30% desaturated mid-tone buildings/foliage, 10% single focal accent such as the hero coral-red car).
+   - Layer environmental storytelling (pedestrians `drawPerson2D`, mixed oaks/cypress/palms/shrubs, streetlights, café awnings, shoreline ripples, subtle `drawFilmGrainOverlay`) so every world scene feels handcrafted while keeping explainer badges/flowcharts clean.
+4. **Always-2-Row Transparent Subtitles (`subtitles_60fps.webm`):**
+   - `1080×900`, 60 FPS VP9 Alpha (`ALPHA_MODE=1`, verified `alpha == 0` outside the pill), always 2 balanced `.cap-row` lines inside the compact dark-gray translucent pill with bold gold `#FACC15` active-word highlight (Roman script ONLY) + separate stereo `bgm.wav`.
 
-## Workflow
+## Planning & Execution Workflow
+1. **Confirm Plan First:** Before rendering a new video, confirm (a) Roman-script narration transcription, (b) scene-by-scene visual storyboard + `EVENTS` sync table, and (c) default video parameters (`1080×1920`, 60 FPS, split render + BGM).
+2. **Visual & Alpha QA Before Full Render:** Run `scripts/render_video.py --preview-only` on key timestamps, inspect main + subtitle preview PNGs via `view_file`, and verify `alpha == 0` on subtitle corners before launching the full 60 FPS render.
+3. **Full Split Render:** Run `scripts/render_video.py --mode split --alpha-codec vp9 --fps 60 --workers 3` and verify all 3 outputs with `ffprobe`.
 
-### Step 0: Load Bundled Resources & Preflight Check
-
-- **In Gemini chat (cloud sandbox):** Call `get_skill_resources` to fetch `references/design-system.md`, `references/animation-library.md`, `assets/engine_template.html`, `scripts/check_env.py`, `scripts/transcribe_align.py`, `scripts/generate_sfx.py`, and `scripts/render_video.py`. Note the returned `workspacePath` for each file so you invoke the exact paths on disk.
-- **In a local harness (Antigravity / PC):** All files already live inside this skill directory on disk.
-- Run `python3 <skill_dir>/scripts/check_env.py` to verify FFmpeg, Chrome/Chromium/Edge, `websockets`, `numpy`, `scipy`, and `faster-whisper`. On a local PC, install missing Python dependencies via `pip install -r <skill_dir>/requirements.txt`.
-
-### Step 1: Inspect Inputs and Parameters
-
-1. Locate the audio file on disk and measure its exact duration using `ffprobe`. If running in Gemini chat where an uploaded audio attachment is audible natively but not mounted on the VM filesystem, use the audio's exact duration from listening and proceed in **Chat Audio-Attachment Mode** (render visuals + procedural stereo SFX on a matching-duration base so the user can layer their `.mp3` at `00:00` in any video editor).
-2. Default output is **Split Mode** (two synchronized 60 FPS videos):
-   - **Main Content Video:** `1080x1920` (9:16 default, or `1920x1080` if 16:9 requested), `60 FPS`, `.mp4`, containing all animations, transitions, and audio **without subtitles**.
-   - **Transparent Subtitles Overlay Video:** `1080x960`, `60 FPS`, transparent RGBA `.mov` (`qtrle` lossless ARGB default; optional `prores` or `vp9`), silent track, with highlighted subtitles centered both horizontally and vertically (`max-width: 760px`).
-   - Only bake subtitles into a single combined video (`--mode combined`) if the user explicitly requests a single combined file.
-3. Preserve the user's original narration audio untouched as the master timeline.
-
-### Step 2: Transcribe and Generate Word-Level Timestamps
-
-Word-level timestamps (in milliseconds) drive exact frame-by-frame caption highlighting and visual beats.
-
-- **Roman Script Rule:** Always output transcripts and on-screen captions in **Roman script**. If the narration is in Hindi or Hinglish, transcribe or transliterate it into natural, readable **Roman Hindi** (never Devanagari).
-- **Mode A (Gold Standard - `faster-whisper`):**
-  - If `faster-whisper` is installed, run `scripts/transcribe_align.py --audio <audio> --output <words.json>`.
-  - If `faster-whisper` is missing in a cloud sandbox with internet disabled, you may call `request_internet_access` and run `pip install faster-whisper`.
-  - Pass `--transcript <script.txt>` if the user supplied a script; transliterate any Devanagari output into clean Roman Hindi while keeping exact `start_ms` and `end_ms`.
-- **Mode B (Zero-Internet Offline Fallback / Chat Audio-Attachment Mode):**
-  - Listen directly to the audio to produce the exact Roman transcript with phrase-level timestamp anchors.
-  - If the audio file is on disk, run `scripts/transcribe_align.py --audio <audio> --transcript <roman_transcript.txt> --output <words.json> --offline-align`. If not mounted on disk, distribute word timestamps proportionally by syllable weight within each heard phrase's `[start_ms, end_ms]` window.
-
-### Step 3: Present Storyboard, Ask About Optional Custom Images & Wait for Approval (Mandatory Gate)
-
-**Never render the video before the user approves the storyboard.** Present a concise plan containing:
-
-1. **Format & Specs:** Split output specs (Main `1080x1920` 60 FPS `.mp4` + Transparent Subtitles `1080x960` 60 FPS `.mov`), duration, and 60 FPS target.
-2. **Full Roman Transcript:** Cleanly formatted with timestamp markers so the user can fix any spelling or Roman Hindi phrasing before rendering.
-3. **Scene-by-Scene Visual Plan:** A compact table covering each scene's time range, pseudo-3D/2.5D visual archetype, retention transitions/pattern interrupts, and varied stereo SFX cues (including a dedicated standalone Social CTA outro scene if the narration ends with a follow, like, or subscribe prompt).
-4. **Optional Custom Images Prompt:** Explicitly ask the user if they would like to upload any custom images or logos (creator portraits, brand logos, or screenshots) to weave into specific scenes. Clarify that no images are required by default, and any uploaded images will be integrated in crisp native resolution and cohesive aesthetic framing.
-
-Pause and wait for explicit approval (and any optional custom images) before moving to Step 4.
-
-### Step 4: Build the Deterministic Pseudo-3D HTML/CSS/SVG Engine
-
-Read `references/design-system.md` and `references/animation-library.md` before authoring the HTML file.
-
-1. Start from `assets/engine_template.html` (which already supports `?mode=main`, `?mode=subtitles`, and `window.getSubtitleStateKey(timeMs)` for 10x faster subtitle rendering) and save to your intermediate workspace folder.
-2. **Deterministic Rendering Rule:** Never use CSS `@keyframes`, `transition`, or timers. Compute every visual property purely from `timeMs` inside `window.renderAtTime(timeMs)`.
-3. **No Persistent Top-Left Section Pills:** Keep the top edge clean (only the 5px progress bar).
-4. **Pseudo-3D / 2.5D Minimalist Craft & Retention Choreography:**
-   - Build focal objects with **isometric/extruded 2.5D depth** (lit top face, mid/shadow side faces, floating contact shadow, 5+ visual passes, specular rim highlights) and frosted CSS 3D floating cards (`setTilt3D()` + diagonal light sheen).
-   - Trigger **pattern interrupts every 2.5 to 4 seconds** (camera push-in, 3D tilt shift, spotlight color swap, guided eye-tracking dim/spotlight, or kinetic callout pop) using `anticipationPop()` and `spring()` physics.
-   - Vary scene transitions using `applySceneTransition()` (`"zoom-through"`, `"whip-left"`, `"flip-3d"`, hero match-cuts) rather than plain repeated fades.
-5. **Custom User Image Integration (When Provided):**
-   - Embed via base64 data URIs or absolute local paths, preserving native aspect ratios (`object-fit: cover` inside accent-ringed circular/squircle avatars; `object-fit: contain` inside dark-matte logo cards) with subtle Ken Burns motion.
-6. **Strict Anti-Overflow & Text Fitting:**
-   - Reserve `>= 32px` inner horizontal padding on both sides of cards/badges, stack long dynamic values cleanly, and call `autoFitSvgText(el, maxWidth)`.
-7. **Split Safe Zones & Compact Centered Non-Overlapping Captions:**
-   - Keep all stage visuals inside `#stage` (`top: 120px`, `height: 1090px`) so overlaid subtitles never collide with graphics.
-   - In `?mode=subtitles`, `#viewport` renders at `1080x960` on a transparent background with `#caption-band` centered horizontally and vertically and a tightened `max-width: 760px` (`padding: 0 160px`).
-   - Display **3 to 5 words** per chunk with generous inter-word spacing (`gap: 14px 26px`, `.cap-word { padding: 0 4px; }`) so `scale(1.12)` active Gold words never overlap neighbors while positions stay static.
-8. **Dedicated Standalone Social CTA Outro Scene:**
-   - Always place Follow/Like/Subscribe CTAs on a brand-new final scene animating **all three** platform-styled 2.5D buttons together (Facebook Like, Instagram Follow, YouTube Subscribe) with zero invented filler jargon.
-
-### Step 5: Synthesize Non-Repetitive Stereo SFX and Mix Audio
-
-1. Build a rich, beat-synced JSON cue list using the **28-sound stereo anti-repeat engine** in `scripts/generate_sfx.py` (each sound has 3 distinct acoustic variants that auto-rotate with subtle pitch variation and room-tail warmth):
-   - **Transitions & Motion:** `whoosh`, `swoosh`, `whip_pan`, `air_swipe`, `zoom_in`, `zoom_out`, `page_turn`
-   - **UI & Tactile Foley:** `pop`, `bloop`, `tick`, `ratchet`, `click`, `switch`, `type_burst`, `camera_shutter`
-   - **Impacts & Tech:** `thud`, `bass_drop`, `impact_hit`, `glitch`, `power_down`, `radar_ping`
-   - **Reveals & Musical:** `chime`, `spark`, `shimmer`, `rise`, `success`, `notify`, `ding`
-2. Target roughly **1 purposeful cue every 1.5 to 3 seconds**, varying sound families across consecutive beats so audio feels tactile, cinematic, and never repetitive.
-3. Run `scripts/generate_sfx.py --narration <audio> --cues <cues.json> --output <mixed_audio.m4a>` mixed cleanly around `-17.5dB` beneath the narration (or on a matching-duration silent base in Gemini Chat Audio-Attachment Mode).
-
-### Step 6: Preview QA, Split 60 FPS Render, and Delivery
-
-1. **Visual QA Before Full Render:** Run `scripts/render_video.py --html <explainer.html> --audio <mixed_audio.m4a> --mode split --preview-only --preview-dir <preview_dir> --preview-count 8`. Inspect both `preview_main_*.png` and `preview_sub_*.png` with `view_file` to verify 2.5D depth, zero container overflow, transparent centered `1080x960` subtitles (`760px` max width), and standalone CTA outro.
-2. **Full Split 60 FPS Render:** Run `scripts/render_video.py --html <explainer.html> --audio <mixed_audio.m4a> --mode split --output <main.mp4> --subtitles-output <subtitles.mov> --workers 4`.
-3. **Deliver Both Files:**
-   - On Gemini chat: Save `<slug>_main_60fps.mp4` and `<slug>_subtitles_60fps.mov` to `artifacts/file_generation/ttl=63d/output/` and present both via `google:show_file`.
-   - On local PC (Antigravity): Save both files to `./output/` and report their full paths.
-
-## Gotchas
-
-- **Do Not Use AI Video Models:** Always render programmatically with `scripts/render_video.py`, never with generative video tools.
-- **Always Deliver Split Videos by Default:** Output both Main (`1080x1920` `.mp4`, no subtitles) and Transparent Subtitles (`1080x960` RGBA `.mov`, centered H+V, `760px` max width) unless combined mode is explicitly requested.
-- **No Persistent Top-Left Section Pills:** Keep the top-left corner uncluttered.
-- **Preserve Custom Image Aspect Ratios:** Never stretch user-uploaded photos or logos.
-- **No Text/Shape Overflow & Zero Caption Overlap:** Always use `autoFitSvgText()` and `gap: 14px 26px`.
-- **No Devanagari in Captions & Zero Frame Drift:** Verify `WORDS` is 100% Roman script and drive all motion from `window.renderAtTime(timeMs)`.
+## v9.2 Upgrades (Realism, Multi-Layer Depth, Bright Editorial Canvas & Pixel-Synced 1080×900 Captions)
+- **Rich Realistic Multi-Hue Palettes:** Use all 14 vehicle finishes, 16 architectural materials, and 6 botanical foliage palettes (`springEmerald`, `goldenOlive`, `coastalTeal`, `warmAutumn`, `alpinePine`, `jacarandaBloom`)—never restrict scenes to red/yellow/blue.
+- **Multi-Layer Architectural Skylines:** Always render `drawLowPolySkylineLayer` behind detailed `drawBuilding2D` foreground blocks so cityscapes have realistic dense depth and atmospheric perspective.
+- **Taller Realistic Mountains & Richer Flora:** Use the 4-tier geological `drawOrganicMountainRange` alongside multi-cluster forked `drawOakTree2D`, `drawPineTree2D`, `drawCypressTree2D`, and serrated `drawPalmTree2D`.
+- **Bright Editorial-First Presentation:** Default to luminous alabaster/cream/paper studio backdrops (`studioCream`, `editorialStone`, `editorialPaper`, sunlit `drawStudioDesk2D`) rather than dark mode; reserve dim interiors strictly for physically justified metaphors (e.g., torch beam inside a framed circular room).
+- **Platform-Agnostic Social CTA:** Omit specific social media site names (e.g., Facebook/Instagram/YouTube) from CTA cards—keep only clean action labels (`LIKE`, `FOLLOW`, `SUBSCRIBE`), animated icons, and SFX.
+- **1080×900 Pixel-Synced Transparent Subtitles:** Render transparent VP9 subtitles at `1080×900` (`--sub-height 900`) using `transcribe_align.py` (with 300–3400 Hz acoustic onset snapping) + pause-respecting zero-bleed 2-row chunking and contiguous highlight handoff.
