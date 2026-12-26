@@ -752,9 +752,81 @@ window.VEXP_2D = (function () {
     ctx.restore();
   }
 
+
+  let _transBufA = null, _transBufB = null;
+  function _ensureTransBuf(w, h) {
+    if (!_transBufA) {
+      _transBufA = document.createElement("canvas");
+      _transBufA.width = w; _transBufA.height = h;
+      _transBufB = document.createElement("canvas");
+      _transBufB.width = w; _transBufB.height = h;
+    }
+    return [_transBufA, _transBufB];
+  }
+
+  /**
+   * Smooth 60 FPS Scene Transition Compositor (dissolve | pushLeft | pushRight | pushUp | zoomIn | zoomOut)
+   * Eliminates harsh hard cuts between scenes.
+   */
+  function renderSceneTransition(ctx, w, h, drawFromFn, drawToFn, progress, kind = "dissolve") {
+    const p = Math.max(0, Math.min(1, progress));
+    // Smooth cubic easeInOut
+    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    const [bufA, bufB] = _ensureTransBuf(w, h);
+    const ctxA = bufA.getContext("2d");
+    const ctxB = bufB.getContext("2d");
+    ctxA.clearRect(0, 0, w, h);
+    ctxB.clearRect(0, 0, w, h);
+    drawFromFn(ctxA);
+    drawToFn(ctxB);
+
+    ctx.save();
+    if (kind === "pushLeft") {
+      const dx = Math.round(w * e);
+      ctx.drawImage(bufA, -dx, 0);
+      ctx.drawImage(bufB, w - dx, 0);
+    } else if (kind === "pushRight") {
+      const dx = Math.round(w * e);
+      ctx.drawImage(bufA, dx, 0);
+      ctx.drawImage(bufB, dx - w, 0);
+    } else if (kind === "pushUp") {
+      const dy = Math.round(h * e);
+      ctx.drawImage(bufA, 0, -dy);
+      ctx.drawImage(bufB, 0, h - dy);
+    } else if (kind === "zoomIn") {
+      const sA = 1 + 0.14 * e;
+      const sB = 0.90 + 0.10 * e;
+      ctx.save();
+      ctx.globalAlpha = 1 - e;
+      ctx.translate(w / 2, h / 2); ctx.scale(sA, sA); ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(bufA, 0, 0);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = e;
+      ctx.translate(w / 2, h / 2); ctx.scale(sB, sB); ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(bufB, 0, 0);
+      ctx.restore();
+    } else {
+      // Smooth editorial cross-dissolve with gentle micro-scale breathe
+      const sA = 1 - 0.025 * e;
+      const sB = 1.025 - 0.025 * e;
+      ctx.save();
+      ctx.globalAlpha = 1 - e;
+      ctx.translate(w / 2, h / 2); ctx.scale(sA, sA); ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(bufA, 0, 0);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = e;
+      ctx.translate(w / 2, h / 2); ctx.scale(sB, sB); ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(bufB, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   return {
     THEMES, ASSET_PALETTES, roundRectPath, drawGroundedShadow, drawSunbeamWash, drawFilmGrainOverlay, drawEmbossedCard, drawMinimalPill,
     drawEditorialBackdrop, drawParallaxSky, drawOrganicMountainRange,
-    drawParallaxClouds, drawBirdFlock, drawFlowNode, drawFlowArrow, drawGaugeBar,
+    drawParallaxClouds, drawBirdFlock, drawFlowNode, drawFlowArrow, drawGaugeBar, renderSceneTransition,
   };
 })();

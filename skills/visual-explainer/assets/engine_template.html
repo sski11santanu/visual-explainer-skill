@@ -44,22 +44,8 @@
     height: 1920px;
     display: block;
   }
-  body.mode-subtitles #iso-canvas,
-  body.mode-subtitles #progress-track {
+  body.mode-subtitles #iso-canvas {
     display: none !important;
-  }
-
-  #progress-track {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 7px;
-    background: rgba(255, 255, 255, 0.14);
-    z-index: 20;
-  }
-  #progress-fill {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #E63946, #FACC15, #38BDF8);
   }
 
   /* v9 Always-2-Row Compact Translucent Dark-Gray Subtitle Pill + Classic Gold Word Highlight */
@@ -147,7 +133,6 @@
 <body>
 <div id="stage">
   <canvas id="iso-canvas" width="1080" height="1920"></canvas>
-  <div id="progress-track"><div id="progress-fill"></div></div>
   <div id="caption-wrap">
     <div id="caption-box">
       <div id="caption-line"></div>
@@ -233,7 +218,6 @@
   const CAPTION_CHUNKS = buildCaptionChunks(WORDS);
   const captionBoxEl = document.getElementById("caption-box");
   const captionLineEl = document.getElementById("caption-line");
-  const progressFillEl = document.getElementById("progress-fill");
   let lastChunkIndex = -1;
 
   function wordHighlightState(chunk, j, timeMs) {
@@ -307,7 +291,6 @@
 
   window.renderAtTime = function (timeMs) {
     if (RENDER_MODE !== "subtitles") {
-      progressFillEl.style.width = `${Math.max(0, Math.min(1, timeMs / TOTAL_DURATION_MS)) * 100}%`;
       if (typeof window.renderVisualFrame === "function") {
         window.renderVisualFrame(timeMs);
       } else if (ctx) {

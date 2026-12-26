@@ -233,6 +233,88 @@ def refine_with_acoustic_onsets(audio_path, words, max_snap_ms=85):
     return refined
 
 
+
+def align_clauses_with_energy_cdf(audio_path, clauses, max_snap_ms=45):
+    """
+    v9.5 Pace-Adaptive Acoustic-Energy CDF Word Alignment:
+    Maps syllable-weighted words inside each (start_ms, end_ms, text) clause onto the
+    300-3400 Hz speech-band acoustic energy CDF so fast narration bursts advance rapidly,
+    internal breath pauses are naturally skipped, and word highlights stay locked to the
+    exact spoken pace for ANY speaking speed.
+    """
+    from scipy.signal import butter, sosfiltfilt
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        wav_path = tmp.name
+    try:
+        subprocess.check_call([
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-i", os.path.abspath(audio_path),
+            "-ac", "1", "-ar", "16000", wav_path
+        ])
+        sr, data = wavfile.read(wav_path)
+        samples = data.astype(np.float32) / (np.max(np.abs(data)) + 1e-6)
+        sos = butter(4, [300, 3400], btype="bandpass", fs=sr, output="sos")
+        speech = sosfiltfilt(sos, samples)
+    finally:
+        if os.path.exists(wav_path):
+            os.remove(wav_path)
+
+    hop = int(sr * 0.010)  # 10ms resolution
+    n_frames = max(1, len(speech) // hop)
+    rms = np.array([np.sqrt(np.mean(speech[i * hop:(i + 1) * hop] ** 2)) for i in range(n_frames)])
+    rms_norm = rms / (float(np.percentile(rms, 98)) + 1e-8)
+    flux = np.maximum(0.0, np.diff(rms_norm, prepend=rms_norm[0]))
+    duration_ms = int(round(len(speech) / sr * 1000))
+
+    aligned = []
+    for c_start, c_end, text in clauses:
+        toks = [t for t in re.split(r"\s+", text.strip()) if t]
+        if not toks:
+            continue
+        i0 = max(0, min(n_frames - 2, int(c_start // 10)))
+        i1 = max(i0 + 2, min(n_frames, int(c_end // 10)))
+        seg_rms = rms_norm[i0:i1]
+        seg_flux = flux[i0:i1]
+
+        # Pause-gated speech density: active syllables get rich mass, internal pauses get ~0 mass
+        sil_thresh = max(0.045, float(np.percentile(seg_rms, 15)) * 0.85)
+        density = np.where(seg_rms > sil_thresh, np.power(seg_rms, 0.55) + 0.30 * seg_flux, 0.002)
+        cdf = np.cumsum(density)
+        cdf = cdf / (cdf[-1] + 1e-9)
+
+        weights = [syllable_weight(w) for w in toks]
+        cum_w = np.cumsum([0.0] + weights)
+        cum_w = cum_w / (cum_w[-1] + 1e-9)
+
+        clause_words = []
+        for idx, tok in enumerate(toks):
+            f_st = int(np.searchsorted(cdf, cum_w[idx]))
+            f_en = int(np.searchsorted(cdf, cum_w[idx + 1]))
+            st = (i0 + f_st) * 10
+            en = (i0 + f_en) * 10
+            # Micro-snap word onset to strongest local speech flux peak within ±max_snap_ms
+            if idx > 0:
+                lo = max(i0, (st - max_snap_ms) // 10)
+                hi = min(i1 - 1, (st + max_snap_ms) // 10)
+                if hi > lo:
+                    local_flux = flux[lo:hi + 1]
+                    bi = int(np.argmax(local_flux))
+                    if local_flux[bi] > 0.04:
+                        st = (lo + bi) * 10
+            if clause_words and st < clause_words[-1]["start_ms"] + 45:
+                st = clause_words[-1]["start_ms"] + 45
+            if clause_words:
+                clause_words[-1]["end_ms"] = st
+            en = max(st + 50, min(duration_ms, en))
+            clause_words.append({"word": tok, "start_ms": int(st), "end_ms": int(en)})
+
+        if clause_words:
+            clause_words[-1]["end_ms"] = max(clause_words[-1]["start_ms"] + 55, int(c_end))
+            aligned.extend(clause_words)
+
+    return aligned
+
+
 def main():
     parser = argparse.ArgumentParser(description="Word-level transcription and offline alignment")
     parser.add_argument("--audio", required=True, help="Path to narration audio file")

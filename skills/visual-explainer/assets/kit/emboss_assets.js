@@ -1329,12 +1329,20 @@ window.VEXP_ASSETS = (function () {
     ctx.fillStyle = "rgba(255,255,255,0.22)";
     ctx.fillRect(-6, -47, 5, 21);
 
-    // Front arm
+    // Front arm (supports optional polite wave / gesture when stationary)
     ctx.strokeStyle = jacket;
     ctx.lineWidth = 4.8;
     ctx.beginPath();
     ctx.moveTo(1, -44);
-    ctx.lineTo(stride * 10, -27);
+    if (opts.wave) {
+      const wv = Math.sin(timeSec * 8.0 + phase) * 3.5;
+      ctx.lineTo(13, -53 + wv);
+    } else if (opts.gesture) {
+      const gv = Math.sin(timeSec * 6.0 + phase) * 2.5;
+      ctx.lineTo(15, -39 + gv);
+    } else {
+      ctx.lineTo(stride * 10, -27);
+    }
     ctx.stroke();
 
     // Head + sculpted hair silhouette
@@ -1573,9 +1581,652 @@ window.VEXP_ASSETS = (function () {
     ctx.restore();
   }
 
+
+  /**
+   * 15. Embossed 2D Indian Auto-Rickshaw (Green-and-Yellow 3-Wheeler)
+   */
+  function drawAutoRickshaw2D(ctx, cx, groundY, scale = 1.0, opts = {}) {
+    const dir = (opts.dir ?? 1) >= 0 ? 1 : -1;
+    const wheelAngle = opts.wheelAngle || 0;
+    const bodyGreen = opts.bodyColor || "#1E7A4C";
+    const bodyYellow = opts.trimColor || "#F5B82E";
+    const canopyColor = opts.canopyColor || "#262D3A";
+
+    ctx.save();
+    ctx.translate(cx, groundY);
+    ctx.scale(scale * dir, scale);
+
+    // 2-tier grounded shadow
+    drawGroundedShadow(ctx, 0, 2, 74, 12, -dir, 0.92);
+
+    // Rear passenger compartment green shell
+    ctx.beginPath();
+    ctx.moveTo(-66, -18);
+    ctx.lineTo(-66, -54);
+    ctx.quadraticCurveTo(-66, -64, -54, -64);
+    ctx.lineTo(18, -64);
+    ctx.lineTo(28, -42);
+    ctx.lineTo(28, -18);
+    ctx.closePath();
+    ctx.fillStyle = bodyGreen;
+    ctx.fill();
+    ctx.strokeStyle = "#145333";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Iconic lower yellow wraparound band + front nose cowl
+    ctx.beginPath();
+    ctx.moveTo(-66, -18);
+    ctx.lineTo(-66, -34);
+    ctx.lineTo(54, -34);
+    ctx.quadraticCurveTo(66, -34, 68, -22);
+    ctx.lineTo(64, -14);
+    ctx.lineTo(-62, -14);
+    ctx.closePath();
+    ctx.fillStyle = bodyYellow;
+    ctx.fill();
+    ctx.strokeStyle = "#B47B0A";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Curved dark weather canopy roof
+    ctx.beginPath();
+    ctx.moveTo(-68, -58);
+    ctx.quadraticCurveTo(-64, -96, -14, -98);
+    ctx.lineTo(30, -96);
+    ctx.quadraticCurveTo(46, -95, 50, -76);
+    ctx.lineTo(44, -60);
+    ctx.lineTo(-64, -58);
+    ctx.closePath();
+    ctx.fillStyle = canopyColor;
+    ctx.fill();
+    // Subtle sunlit top ridge highlight
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-54, -90);
+    ctx.quadraticCurveTo(-12, -96, 36, -92);
+    ctx.stroke();
+
+    // Open passenger side cabin bay + dark interior cushion
+    roundRectPath(ctx, -46, -84, 52, 46, 8);
+    ctx.fillStyle = "#18202C";
+    ctx.fill();
+    // Backrest seat
+    roundRectPath(ctx, -42, -68, 12, 26, 4);
+    ctx.fillStyle = "#475569";
+    ctx.fill();
+
+    // Front sloped windshield + glass glare
+    ctx.beginPath();
+    ctx.moveTo(22, -88);
+    ctx.lineTo(44, -86);
+    ctx.lineTo(54, -40);
+    ctx.lineTo(26, -40);
+    ctx.closePath();
+    ctx.fillStyle = "#93C5FD";
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(28, -84);
+    ctx.lineTo(36, -84);
+    ctx.lineTo(42, -44);
+    ctx.lineTo(34, -44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#1E293B";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Front nose fender + round headlight
+    ctx.beginPath();
+    ctx.arc(64, -27, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FEF08A";
+    ctx.fill();
+    ctx.strokeStyle = "#92400E";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    if (opts.headlights) {
+      const hg = ctx.createLinearGradient(70, -27, 175, -18);
+      hg.addColorStop(0, "rgba(254, 240, 138, 0.36)");
+      hg.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.moveTo(70, -31);
+      ctx.lineTo(175, -48);
+      ctx.lineTo(175, -6);
+      ctx.lineTo(70, -23);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Small rear & front wheels
+    const drawSmallWheel = (wx, wy) => {
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.rotate(wheelAngle);
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fillStyle = "#1E2430"; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#CBD5E1"; ctx.fill();
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke();
+      ctx.restore();
+    };
+    drawSmallWheel(-40, -14);
+    drawSmallWheel(50, -14);
+
+    ctx.restore();
+  }
+
+  /**
+   * 16. Embossed 2D Commercial Airplane Taking Off (with soft contrail)
+   */
+  function drawAirplaneTakeoff2D(ctx, x, y, scale = 1.0, angleDeg = -18, opts = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((angleDeg * Math.PI) / 180);
+    ctx.scale(scale, scale);
+
+    // Soft atmospheric exhaust contrail behind engines
+    if (opts.contrail !== false) {
+      const cg = ctx.createLinearGradient(-220, 4, -36, 4);
+      cg.addColorStop(0, "rgba(255,255,255,0)");
+      cg.addColorStop(1, "rgba(255,255,255,0.48)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(-220, -4);
+      ctx.lineTo(-36, 1);
+      ctx.lineTo(-36, 9);
+      ctx.lineTo(-220, 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Far swept wing (upper-back)
+    ctx.fillStyle = "#CBD5E1";
+    ctx.beginPath();
+    ctx.moveTo(12, -4);
+    ctx.lineTo(-34, -44);
+    ctx.lineTo(-48, -42);
+    ctx.lineTo(-14, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical tail fin with airline color accent
+    ctx.fillStyle = opts.tailColor || "#2563EB";
+    ctx.beginPath();
+    ctx.moveTo(-62, -6);
+    ctx.lineTo(-84, -40);
+    ctx.lineTo(-96, -38);
+    ctx.lineTo(-82, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main fuselage (pearl white + subtle lower belly shading)
+    ctx.beginPath();
+    ctx.moveTo(-84, 0);
+    ctx.quadraticCurveTo(-72, -13, -38, -13);
+    ctx.lineTo(58, -13);
+    ctx.quadraticCurveTo(90, -12, 96, 2);
+    ctx.quadraticCurveTo(92, 13, 58, 13);
+    ctx.lineTo(-46, 12);
+    ctx.quadraticCurveTo(-76, 10, -84, 0);
+    ctx.closePath();
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fill();
+    ctx.strokeStyle = "#94A3B8";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Lower belly shading
+    ctx.fillStyle = "rgba(148, 163, 184, 0.28)";
+    ctx.beginPath();
+    ctx.moveTo(-78, 3);
+    ctx.lineTo(86, 3);
+    ctx.quadraticCurveTo(80, 12, 56, 12);
+    ctx.lineTo(-48, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cockpit visor + cabin window strip
+    ctx.fillStyle = "#1E293B";
+    ctx.beginPath();
+    ctx.moveTo(74, -8);
+    ctx.lineTo(86, -4);
+    ctx.lineTo(82, -1);
+    ctx.lineTo(72, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#475569";
+    for (let wx = -44; wx <= 56; wx += 9) {
+      ctx.fillRect(wx, -6, 4.5, 4);
+    }
+
+    // Near swept wing + engine nacelle
+    ctx.fillStyle = "#E2E8F0";
+    ctx.beginPath();
+    ctx.moveTo(18, 4);
+    ctx.lineTo(-26, 38);
+    ctx.lineTo(-40, 36);
+    ctx.lineTo(-8, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#94A3B8";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Engine pod
+    roundRectPath(ctx, -4, 14, 24, 10, 5);
+    ctx.fillStyle = "#64748B";
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /**
+   * 17. Embossed 2D Airport Perimeter Boundary Wall + ATC Tower + Runway Apron Backdrop
+   * (Story-authentic airport exterior — never recycles generic GTA mountains/buildings!)
+   */
+  function drawAirportBoundaryWall2D(ctx, baseY, t = 0, opts = {}) {
+    const scrollX = opts.scrollX || 0;
+    const wallH = opts.wallHeight || 150;
+    const isNight = !!opts.night;
+    const wallTopY = baseY - wallH;
+
+    ctx.save();
+
+    // Distant terminal hangar silhouettes & ATC Control Tower behind the boundary wall
+    const towerX = 790 - (scrollX * 0.12) % 1400;
+    // Low modern hangar roof
+    ctx.fillStyle = isNight ? "#1E293B" : "#CBD5E1";
+    ctx.beginPath();
+    ctx.moveTo(-40, wallTopY + 10);
+    ctx.lineTo(120, wallTopY - 72);
+    ctx.lineTo(540, wallTopY - 78);
+    ctx.lineTo(600, wallTopY + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#94A3B8";
+    ctx.fillRect(140, wallTopY - 48, 360, 14);
+
+    // ATC Control Tower
+    ctx.fillStyle = isNight ? "#334155" : "#E2E8F0";
+    ctx.beginPath();
+    ctx.moveTo(towerX - 24, wallTopY + 10);
+    ctx.lineTo(towerX - 16, wallTopY - 195);
+    ctx.lineTo(towerX + 16, wallTopY - 195);
+    ctx.lineTo(towerX + 24, wallTopY + 10);
+    ctx.closePath();
+    ctx.fill();
+    // Tower glass observation deck
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(towerX - 38, wallTopY - 228);
+    ctx.lineTo(towerX + 38, wallTopY - 228);
+    ctx.lineTo(towerX + 28, wallTopY - 192);
+    ctx.lineTo(towerX - 28, wallTopY - 192);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = isNight ? "#FDE047" : "#38BDF8";
+    ctx.fillRect(towerX - 30, wallTopY - 220, 60, 18);
+    // Tower roof & rotating radar bar
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(towerX - 44, wallTopY - 238, 88, 10);
+    const radarW = 14 + Math.abs(Math.sin(t * 2.2)) * 22;
+    ctx.fillStyle = "#DC2626";
+    ctx.fillRect(towerX - radarW / 2, wallTopY - 252, radarW, 6);
+    ctx.fillRect(towerX - 2, wallTopY - 252, 4, 16);
+
+    // Security fencing atop the boundary wall
+    ctx.strokeStyle = "#64748B";
+    ctx.lineWidth = 2.2;
+    const postStep = 90;
+    const off = ((scrollX % postStep) + postStep) % postStep;
+    for (let px = -off; px <= 1140; px += postStep) {
+      ctx.beginPath();
+      ctx.moveTo(px, wallTopY);
+      ctx.lineTo(px, wallTopY - 34);
+      ctx.lineTo(px - 10, wallTopY - 46);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(100,116,139,0.55)";
+    ctx.lineWidth = 1.4;
+    for (let wy of [wallTopY - 14, wallTopY - 26, wallTopY - 38]) {
+      ctx.beginPath(); ctx.moveTo(0, wy); ctx.lineTo(1080, wy); ctx.stroke();
+    }
+
+    // Precast concrete Airport Boundary Wall
+    const wg = ctx.createLinearGradient(0, wallTopY, 0, baseY);
+    wg.addColorStop(0, isNight ? "#475569" : "#EFECE4");
+    wg.addColorStop(1, isNight ? "#334155" : "#DCD6C8");
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, wallTopY, 1080, wallH);
+
+    // Top coping stone cap + subtle airport stripe
+    ctx.fillStyle = "#CBD5E1";
+    ctx.fillRect(0, wallTopY, 1080, 12);
+    ctx.fillStyle = "#2F6690";
+    ctx.fillRect(0, wallTopY + 26, 1080, 9);
+
+    // Vertical concrete panel seams + pillars
+    const panelStep = 180;
+    const pOff = ((scrollX % panelStep) + panelStep) % panelStep;
+    for (let sx = -pOff; sx <= 1180; sx += panelStep) {
+      ctx.fillStyle = isNight ? "#293548" : "#CFC8B8";
+      ctx.fillRect(sx - 6, wallTopY, 12, wallH);
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillRect(sx - 6, wallTopY, 3, wallH);
+    }
+
+    // Grounded wall-base shadow
+    ctx.fillStyle = "rgba(15,23,42,0.12)";
+    ctx.fillRect(0, baseY - 10, 1080, 10);
+
+    ctx.restore();
+  }
+
+  /**
+   * 18. Clean Minimalist 2D Hand Holding Smartphone (smooth rounded silhouette, zero paper-fold edges!)
+   */
+  function drawHandHoldingPhone2D(ctx, cx, cy, scale = 1.0, drawScreenFn = null, opts = {}) {
+    const skin = opts.skin || "#E8B48E";
+    const skinDark = opts.skinShadow || "#D3976E";
+    const sleeve = opts.sleeveColor || "#2E6F73";
+    const phoneW = 496;
+    const phoneH = 870;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // 1. Clean rounded back-of-hand & forearm silhouette behind phone (single smooth pill shape!)
+    ctx.save();
+    ctx.fillStyle = skinDark;
+    roundRectPath(ctx, -phoneW / 2 + 24, 150, phoneW + 30, 340, 120);
+    ctx.fill();
+    // Clean wrist & cuff sleeve extending smoothly downward
+    roundRectPath(ctx, -78, 415, 224, 240, 48);
+    ctx.fillStyle = skin;
+    ctx.fill();
+    roundRectPath(ctx, -96, 560, 260, 220, 38);
+    ctx.fillStyle = sleeve;
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Sleek Smartphone Body with soft elevation shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 22;
+    roundRectPath(ctx, -phoneW / 2, -phoneH / 2, phoneW, phoneH, 52);
+    ctx.fillStyle = "#1E293B";
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp inner bezel highlight
+    roundRectPath(ctx, -phoneW / 2 + 4, -phoneH / 2 + 4, phoneW - 8, phoneH - 8, 48);
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // 3. Clipped Screen Area
+    const sx = -phoneW / 2 + 22;
+    const sy = -phoneH / 2 + 24;
+    const sw = phoneW - 44;
+    const sh = phoneH - 48;
+    ctx.save();
+    roundRectPath(ctx, sx, sy, sw, sh, 34);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fill();
+    ctx.clip();
+    if (typeof drawScreenFn === "function") {
+      drawScreenFn(ctx, sx, sy, sw, sh);
+    }
+    ctx.restore();
+
+    // Top speaker pill
+    roundRectPath(ctx, -56, sy + 12, 112, 24, 12);
+    ctx.fillStyle = "#0F172A";
+    ctx.fill();
+
+    // 4. Four soft, uniform pill-shaped fingertips gently gripping LEFT edge
+    for (let i = 0; i < 4; i++) {
+      const fy = -50 + i * 68;
+      ctx.save();
+      ctx.shadowColor = "rgba(15,23,42,0.14)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetX = 3;
+      roundRectPath(ctx, -phoneW / 2 - 18, fy, 42, 46, 21);
+      ctx.fillStyle = skin;
+      ctx.fill();
+      ctx.strokeStyle = skinDark;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Simple rounded thumb pad resting cleanly on RIGHT edge (optional subtle tap)
+    const tapX = opts.thumbTap ? -34 * opts.thumbTap : 0;
+    const tapY = opts.thumbTap ? 14 * opts.thumbTap : 0;
+    ctx.save();
+    ctx.translate(tapX, tapY);
+    ctx.shadowColor = "rgba(15,23,42,0.16)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = -3;
+    roundRectPath(ctx, phoneW / 2 - 42, 145, 76, 56, 28);
+    ctx.fillStyle = skin;
+    ctx.fill();
+    ctx.strokeStyle = skinDark;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /**
+   * 19. Embossed 2D Cab Interior Side-Cutaway (Backseat Passenger + Front Driver + Expression Morph)
+   */
+  function drawCabInterior2D(ctx, cx, cy, scale = 1.0, t = 0, opts = {}) {
+    const happy = Math.max(0, Math.min(1, opts.driverHappy ?? 0));
+    const speed = opts.roadSpeed ?? 260;
+    const isNight = !!opts.night;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // Outer framed cabin card cutaway
+    const cw = 900, ch = 520;
+    ctx.save();
+    ctx.shadowColor = "rgba(15,23,42,0.22)";
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 18;
+    roundRectPath(ctx, -cw / 2, -ch / 2, cw, ch, 40);
+    ctx.fillStyle = "#1E293B";
+    ctx.fill();
+    ctx.restore();
+
+    // Clip everything neatly inside the cutaway cabin window
+    ctx.save();
+    roundRectPath(ctx, -cw / 2 + 12, -ch / 2 + 12, cw - 24, ch - 24, 30);
+    ctx.clip();
+
+    // Scrolling bright daylight city sky + avenue trees outside windows
+    const sky = ctx.createLinearGradient(0, -250, 0, 80);
+    sky.addColorStop(0, isNight ? "#0B132B" : "#BAE6FD");
+    sky.addColorStop(1, isNight ? "#1C2541" : "#F0F9FF");
+    ctx.fillStyle = sky;
+    ctx.fillRect(-cw / 2, -ch / 2, cw, 340);
+
+    // Distant passing city blocks & trees outside window
+    const scroll = (t * speed) % 360;
+    for (let bx = -540 - scroll; bx < 620; bx += 180) {
+      ctx.fillStyle = isNight ? "#1E293B" : "#CBD5E1";
+      ctx.fillRect(bx, -140, 110, 210);
+      ctx.fillStyle = isNight ? "#FDE68A" : "#94A3B8";
+      ctx.fillRect(bx + 16, -120, 78, 12);
+      ctx.fillRect(bx + 16, -92, 78, 12);
+      // Green avenue tree
+      ctx.fillStyle = "#78533A";
+      ctx.fillRect(bx + 140, -40, 12, 110);
+      ctx.beginPath();
+      ctx.arc(bx + 146, -64, 42, 0, Math.PI * 2);
+      ctx.fillStyle = isNight ? "#1F4E3D" : "#4D9A6D";
+      ctx.fill();
+    }
+
+    // Cabin interior roof headliner + pillars
+    ctx.fillStyle = "#E2E8F0";
+    ctx.fillRect(-cw / 2, -ch / 2, cw, 56);
+    // B-pillar separating front driver & backseat passenger
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-26, -ch / 2 + 44, 44, 360);
+    // A-pillar (front windshield frame)
+    ctx.beginPath();
+    ctx.moveTo(270, -ch / 2 + 44);
+    ctx.lineTo(318, -ch / 2 + 44);
+    ctx.lineTo(440, 90);
+    ctx.lineTo(390, 90);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower interior door trim & cabin floor
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-cw / 2, 74, cw, 190);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-cw / 2, 74, cw, 16);
+
+    // Dashboard & Steering Wheel (front right)
+    roundRectPath(ctx, 278, 36, 165, 115, 22);
+    ctx.fillStyle = "#1E293B";
+    ctx.fill();
+    // Steering wheel tilted toward driver
+    ctx.strokeStyle = "#0F172A";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(274, 34);
+    ctx.lineTo(298, 96);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(270, 50, 14, 38, -0.35, 0, Math.PI * 2);
+    ctx.strokeStyle = "#0F172A";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    // Cool AC airflow waves from dashboard vent
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const ay = 52 + i * 16;
+      const phase = (t * 2.4 + i * 0.4) % 1;
+      const ax = 260 - phase * 70;
+      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.85;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(ax - 18, ay - 7, ax - 36, ay);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // --- BACKSEAT (Left) + PROTAGONIST ---
+    // Leather seat backrest
+    roundRectPath(ctx, -350, -34, 64, 210, 22);
+    ctx.fillStyle = "#64748B";
+    ctx.fill();
+    roundRectPath(ctx, -342, -82, 42, 44, 14);
+    ctx.fillStyle = "#475569";
+    ctx.fill();
+    // Passenger torso
+    roundRectPath(ctx, -296, 16, 86, 148, 28);
+    ctx.fillStyle = "#2E6F73";
+    ctx.fill();
+    // Passenger arm gesturing calmly forward
+    ctx.strokeStyle = "#2E6F73";
+    ctx.lineWidth = 22;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-235, 68);
+    ctx.lineTo(-152, 82 + Math.sin(t * 3.5) * 4);
+    ctx.stroke();
+    // Passenger head
+    ctx.beginPath(); ctx.arc(-254, -36, 44, 0, Math.PI * 2);
+    ctx.fillStyle = "#E8B896"; ctx.fill();
+    // Hair
+    ctx.beginPath(); ctx.arc(-258, -48, 44, Math.PI * 0.85, Math.PI * 2.05);
+    ctx.fillStyle = "#26222E"; ctx.fill();
+    // Eye & calm smile
+    ctx.fillStyle = "#0F172A";
+    ctx.beginPath(); ctx.arc(-234, -38, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7C2D12"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(-234, -22, 11, 0.15, Math.PI * 0.72); ctx.stroke();
+
+    // --- FRONT SEAT (Right) + CAB DRIVER (Expression Morphs to Big Happy Smile!) ---
+    roundRectPath(ctx, 74, -28, 60, 204, 22);
+    ctx.fillStyle = "#64748B";
+    ctx.fill();
+    roundRectPath(ctx, 82, -76, 40, 44, 14);
+    ctx.fillStyle = "#475569";
+    ctx.fill();
+    // Driver torso (crisp white shirt)
+    roundRectPath(ctx, 126, 16, 84, 148, 26);
+    ctx.fillStyle = "#F1F5F9";
+    ctx.fill();
+    // Driver arm on steering wheel
+    ctx.strokeStyle = "#F1F5F9";
+    ctx.lineWidth = 20;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(186, 62);
+    ctx.lineTo(264, 58);
+    ctx.stroke();
+    // Driver head (slightly turns/bobs happily when happy > 0.5)
+    const happyBob = happy * Math.sin(t * 7.0) * 3.5;
+    ctx.save();
+    ctx.translate(174, -36 + happyBob);
+    ctx.beginPath(); ctx.arc(0, 0, 43, 0, Math.PI * 2);
+    ctx.fillStyle = "#D99B72"; ctx.fill();
+    ctx.beginPath(); ctx.arc(-4, -12, 43, Math.PI * 0.85, Math.PI * 2.05);
+    ctx.fillStyle = "#1E1B24"; ctx.fill();
+    // Driver eyes (curved happy eyes when happy > 0.5!)
+    ctx.strokeStyle = "#0F172A"; ctx.fillStyle = "#0F172A"; ctx.lineWidth = 3.5;
+    if (happy > 0.5) {
+      ctx.beginPath(); ctx.arc(14, -4, 7, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(14, -4, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // Driver mouth: neutral -> huge beaming smile!
+    if (happy > 0.3) {
+      ctx.beginPath();
+      ctx.arc(12, 10, 14 * happy + 4, 0.08 * Math.PI, 0.88 * Math.PI);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.strokeStyle = "#7C2D12";
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#7C2D12"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(4, 15); ctx.lineTo(20, 15); ctx.stroke();
+    }
+    // Warm blush cheek when happy
+    if (happy > 0.4) {
+      ctx.fillStyle = `rgba(244, 63, 94, ${0.28 * happy})`;
+      ctx.beginPath(); ctx.arc(20, 8, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.restore(); // end clip
+    ctx.restore();
+  }
+
   return {
     drawBuilding2D, drawLowPolySkylineLayer, drawPalmTree2D, drawOakTree2D, drawPineTree2D,
     drawSportsCar2D, drawHelicopter2D, drawStudioDesk2D,
     drawFrustumCityMap2D, drawSocialCTA2D, drawPerson2D, drawCypressTree2D, drawStreetlight2D, drawRoadsideShrub2D,
+    drawAutoRickshaw2D, drawAirplaneTakeoff2D, drawAirportBoundaryWall2D, drawHandHoldingPhone2D, drawCabInterior2D,
   };
 })();

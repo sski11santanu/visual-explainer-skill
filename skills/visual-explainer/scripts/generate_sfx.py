@@ -656,6 +656,31 @@ def synth_camera_zoom_swoosh(variant=0, pitch=1.0, rng=None):
 
 
 
+
+def synth_jet_takeoff(variant=0, pitch=1.0, rng=None):
+    if rng is None: rng = np.random.default_rng(42)
+    """Faint atmospheric commercial jet takeoff: soft turbine rush + rising jet whistle with L->R pan."""
+    dur = 2.35
+    n = int(SR * dur)
+    t = np.linspace(0.0, dur, n, endpoint=False)
+    # Soft filtered turbine noise envelope
+    env = np.sin(np.pi * (t / dur)) ** 1.35
+    noise = rng.standard_normal(n).astype(np.float64)
+    # Smooth low-mid rumble via simple moving average
+    k = 18
+    rumble = np.convolve(noise, np.ones(k) / k, mode="same")
+    # Rising jet-engine turbine whistle (gentle Doppler climb 340 Hz -> 1080 Hz)
+    f0 = (340.0 + variant * 28.0) * pitch
+    f1 = (1080.0 + variant * 40.0) * pitch
+    phase = 2.0 * np.pi * (f0 * t + 0.5 * (f1 - f0) * (t ** 2) / dur)
+    whistle = 0.24 * np.sin(phase) + 0.09 * np.sin(2.0 * phase)
+    mono = (0.36 * rumble + whistle) * env * 0.42
+    # Gentle stereo pan from left (-0.5) to right (+0.5) as plane climbs across frame
+    pan = np.linspace(-0.45, 0.45, n)
+    left = mono * np.sqrt(0.5 * (1.0 - pan))
+    right = mono * np.sqrt(0.5 * (1.0 + pan))
+    return np.stack([left, right], axis=1).astype(np.float32)
+
 # ==================== V8 STUDIO MULTI-HARMONIC & SOCIAL CTA FOLEY ====================
 
 def synth_fb_like_pop(variant=0, pitch=1.0, rng=None):
@@ -832,6 +857,7 @@ GENERATORS = {
     "flowchart_pulse": synth_flowchart_pulse,
     "lod_morph": synth_lod_morph,
     "radar_sweep": synth_radar_sweep,
+    "jet_takeoff": synth_jet_takeoff,
 }
 
 
@@ -869,7 +895,8 @@ def main():
         sfx_type = cue.get("type", "pop")
         if sfx_type not in GENERATORS:
             continue
-        start_idx = int((cue["time_ms"] / 1000.0) * SR)
+        eff_ms = max(0.0, float(cue["time_ms"]) + float(cue.get("lead_ms", 0)))
+        start_idx = int((eff_ms / 1000.0) * SR)
         if start_idx < 0 or start_idx >= total_samples:
             continue
 
@@ -901,7 +928,7 @@ def main():
             "-i", sfx_wav,
             "-filter_complex", "[0:a]aformat=channel_layouts=stereo[a0];[a0][1:a]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]",
             "-map", "[aout]",
-            "-c:a", "aac", "-b:a", "192k",
+            *(["-c:a", "pcm_s16le"] if args.output.lower().endswith(".wav") else ["-c:a", "aac", "-b:a", "192k"]),
             os.path.abspath(args.output),
         ]
         subprocess.check_call(cmd)
