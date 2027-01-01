@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Preflight environment check for visual-explainer (works on Linux, macOS, Windows, and Gemini VM).
+Preflight environment check for visual-explainer v1.0 (Audio Transcription & Transparent Subtitles).
+Works on Linux, macOS, Windows, and sandbox VMs.
 """
 import importlib
 import os
@@ -51,31 +52,31 @@ def main():
     for tool in ["ffmpeg", "ffprobe"]:
         path = shutil.which(tool)
         status = f"OK ({path})" if path else "MISSING"
-        print(f"  {tool:14s}: {status}")
+        print(f"  {tool:16s}: {status}")
         if not path:
             ok = False
 
     browser = find_browser()
-    print(f"  {'browser':14s}: {'OK (' + browser + ')' if browser else 'MISSING (install Chrome/Chromium/Edge)'}")
+    print(f"  {'browser':16s}: {'OK (' + browser + ')' if browser else 'MISSING (install Chrome/Chromium/Edge)'}")
     if not browser:
         ok = False
 
     for pkg in ["websockets", "numpy", "scipy"]:
         try:
             importlib.import_module(pkg)
-            print(f"  py:{pkg:11s}: OK")
+            print(f"  py:{pkg:13s}: OK")
         except ImportError:
-            print(f"  py:{pkg:11s}: MISSING (pip install {pkg})")
+            print(f"  py:{pkg:13s}: MISSING (pip install {pkg})")
             ok = False
 
     try:
         importlib.import_module("faster_whisper")
-        print("  py:faster_whisper: OK (Gold-standard word timestamps enabled)")
+        print("  py:faster_whisper: OK (optional word timestamp model enabled)")
     except ImportError:
-        print("  py:faster_whisper: OPTIONAL (not installed; offline VAD aligner available as fallback)")
+        print("  py:faster_whisper: OPTIONAL (not installed; offline island-locked aligner ready)")
 
     if ok:
-        print("\nRESULT: READY to render 60 FPS visual explainers.")
+        print("\nRESULT: READY for audio transcription & 60 FPS transparent subtitles.")
         sys.exit(0)
     else:
         print("\nRESULT: Missing required dependencies above. Install them before rendering.")
